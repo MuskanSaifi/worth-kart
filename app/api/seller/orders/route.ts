@@ -195,6 +195,21 @@ export async function PATCH(req: NextRequest) {
         );
       }
 
+      if (status === "OUT_FOR_DELIVERY") {
+        const liveCourier =
+          !!item.shiprocketShipmentId &&
+          !item.shiprocketShipmentId.startsWith("MOCK-");
+        if (liveCourier) {
+          return NextResponse.json(
+            {
+              error:
+                "Out for delivery is updated by the courier (Shiprocket). Pack and ship the parcel; wait for pickup.",
+            },
+            { status: 400 }
+          );
+        }
+      }
+
       if (status === "PACKED" || status === "SHIPPED") {
         try {
           await ensureShipmentForItem(orderItemId, seller);

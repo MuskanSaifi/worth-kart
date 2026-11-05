@@ -244,7 +244,8 @@ function OrdersContent() {
                     </span>
                   </div>
                   <div className="flex gap-2 mt-3 flex-wrap">
-                    {canSellerAdvanceStatus(item.order.status) && (
+                    {canSellerAdvanceStatus(item.order.status) &&
+                      !(item.order.status === "SHIPPED" && !isMockShipment(item)) && (
                       <button
                         type="button"
                         disabled={busyId === item.id}
@@ -258,6 +259,11 @@ function OrdersContent() {
                           ? "Updating…"
                           : SELLER_STATUS_ACTION[item.order.status as keyof typeof SELLER_STATUS_ACTION]}
                       </button>
+                    )}
+                    {item.order.status === "SHIPPED" && !isMockShipment(item) && (
+                      <p className="text-xs text-gray-500 self-center">
+                        Waiting for courier pickup / out for delivery
+                      </p>
                     )}
                     {item.order.status === "OUT_FOR_DELIVERY" && isMockShipment(item) && (
                       <button

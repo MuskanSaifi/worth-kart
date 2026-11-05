@@ -4,6 +4,7 @@ import { GstOtpVerifyPanel } from "@/components/seller/GstOtpVerifyPanel";
 import { PanVerifyPanel } from "@/components/seller/PanVerifyPanel";
 import { SellerProfileImageUpload } from "@/components/seller/SellerProfileImageUpload";
 import { BankDetailsForm } from "@/components/seller/BankDetailsForm";
+import { WarehousePickupForm } from "@/components/seller/WarehousePickupForm";
 import { MapPin, Building2, CreditCard } from "lucide-react";
 
 export default async function SellerWarehousePage() {
@@ -93,21 +94,13 @@ export default async function SellerWarehousePage() {
               <p className="text-xs text-gray-500 mt-1">
                 Courier collects parcels from here — not from WorthKart.
               </p>
-              <div className="mt-3 text-sm text-gray-600">
-                {seller.pickupAddress ? (
-                  <>
-                    <p>{seller.pickupAddress}</p>
-                    <p className="mt-1">{seller.city}, {seller.state} - {seller.pincode}</p>
-                    {seller.shiprocketPickupCode ? (
-                      <p className="mt-2 text-xs text-green-700">
-                        Shiprocket warehouse: {seller.shiprocketPickupCode}
-                      </p>
-                    ) : null}
-                  </>
-                ) : (
-                  <p className="text-gray-400">No pickup address set</p>
-                )}
-              </div>
+              <WarehousePickupForm
+                pickupAddress={seller.pickupAddress}
+                city={seller.city}
+                state={seller.state}
+                pincode={seller.pincode}
+                shiprocketPickupCode={seller.shiprocketPickupCode}
+              />
             </div>
           </div>
         </SellerCard>

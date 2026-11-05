@@ -193,11 +193,23 @@ type WarehousePickup = {
   gstin?: string;
 };
 
+function shortAddrHash(value: string): string {
+  let h = 0;
+  for (let i = 0; i < value.length; i += 1) {
+    h = (h * 31 + value.charCodeAt(i)) >>> 0;
+  }
+  return h.toString(36).slice(0, 4).toUpperCase();
+}
+
 /** Stable Shiprocket pickup nickname for this seller warehouse (max 36 chars). */
-export function sellerPickupNickname(sellerId: string, pincode: string): string {
+export function sellerPickupNickname(
+  sellerId: string,
+  pincode: string,
+  address = ""
+): string {
   const id = sellerId.replace(/[^a-zA-Z0-9]/g, "").slice(-12).toUpperCase();
   const pin = pincode.replace(/\D/g, "").slice(0, 6);
-  return `WK${id}${pin}`.slice(0, 36);
+  return `WK${id}${pin}${shortAddrHash(address)}`.slice(0, 36);
 }
 
 function requireSellerWarehouse(seller: CreateShipmentInput["seller"]): WarehousePickup {
@@ -218,7 +230,7 @@ function requireSellerWarehouse(seller: CreateShipmentInput["seller"]): Warehous
   }
 
   return {
-    nickname: sellerPickupNickname(seller.id, pincode),
+    nickname: sellerPickupNickname(seller.id, pincode, pickupAddress),
     name: (seller.businessName || "WorthKart Seller").slice(0, 50),
     email,
     phone,
@@ -281,7 +293,7 @@ async function ensureSellerPickupLocation(
         pickup_location: warehouse.nickname,
         name: warehouse.name,
         email: warehouse.email,
-        phone: Number(warehouse.phone),
+        phone: warehouse.phone,
         address: warehouse.address,
         address_2: warehouse.address2,
         city: warehouse.city,

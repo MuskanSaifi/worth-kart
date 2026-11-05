@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { generateOrderNumber } from "@/lib/utils";
 import { cancelPendingOrder } from "@/lib/order-fulfillment";
 import { canDownloadOrderInvoice } from "@/lib/tax-invoice";
+import { assertCheckoutLines, CheckoutError } from "@/lib/checkout-products";
 
 type AppCheckoutBody = {
   addressId?: string;
@@ -78,22 +79,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Cart is empty" }, { status: 400 });
     }
 
-    const products = await prisma.product.findMany({
-      where: { id: { in: productIds }, isActive: true, qcStatus: "QC_PASS" },
-    });
-    if (products.length !== productIds.length) {
-      return NextResponse.json({ error: "Some products are unavailable" }, { status: 400 });
-    }
-
-    for (const product of products) {
-      const qty = itemMap.get(product.id) || 0;
-      if (product.stock < qty) {
-        return NextResponse.json(
-          { error: `${product.name} has only ${product.stock} item(s) left` },
-          { status: 400 }
-        );
-      }
-    }
+    const products = await assertCheckoutLines(
+      productIds.map((productId) => ({
+        productId,
+        quantity: itemMap.get(productId) || 0,
+      }))
+    );
 
     const subtotal = products.reduce(
       (sum, product) => sum + product.price * (itemMap.get(product.id) || 0),
@@ -232,6 +223,9 @@ export async function POST(req: NextRequest) {
       );
     }
   } catch (error) {
+    if (error instanceof CheckoutError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

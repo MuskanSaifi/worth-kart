@@ -31,6 +31,7 @@ export function buildPayuCheckout(params: {
   productInfo?: string;
   returnUrl: string;
   udf1?: string;
+  udf2?: string;
 }): PayuCheckoutPayload {
   const configError = getPayuConfigError();
   if (configError) throw new Error(configError);
@@ -49,6 +50,7 @@ export function buildPayuCheckout(params: {
     surl: params.returnUrl,
     furl: params.returnUrl,
     udf1: (params.udf1 || "").slice(0, 255),
+    udf2: (params.udf2 || "").slice(0, 255),
   };
 
   const hash = buildPayuPaymentHash(fields);
@@ -66,6 +68,7 @@ export function buildPayuCheckout(params: {
       furl: fields.furl,
       hash,
       udf1: fields.udf1 || "",
+      udf2: fields.udf2 || "",
     },
   };
 }

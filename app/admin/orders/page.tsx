@@ -25,7 +25,12 @@ type AdminOrder = {
   createdAt: string;
   estimatedDeliveryAt?: string | null;
   user: { name: string | null; email: string };
-  items: { product: { name: string }; quantity: number }[];
+  items: {
+    product: { name: string };
+    quantity: number;
+    awbCode?: string | null;
+    courierName?: string | null;
+  }[];
 };
 
 export default function AdminOrdersPage() {
@@ -127,6 +132,15 @@ export default function AdminOrdersPage() {
                   <p className="text-xs text-muted mt-1">
                     {o.items.map((i) => `${i.product.name} ×${i.quantity}`).join(", ").slice(0, 120)}
                   </p>
+                  {o.items.some((i) => i.awbCode) && (
+                    <p className="text-xs text-gray-700 mt-1">
+                      AWB:{" "}
+                      {o.items
+                        .filter((i) => i.awbCode)
+                        .map((i) => `${i.awbCode}${i.courierName ? ` (${i.courierName})` : ""}`)
+                        .join(" · ")}
+                    </p>
+                  )}
                   {o.estimatedDeliveryAt && (
                     <p className="text-xs text-[#007185] mt-1">
                       EDD:{" "}

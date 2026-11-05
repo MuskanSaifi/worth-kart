@@ -37,7 +37,7 @@ async function handle(req: NextRequest) {
   return redirectAfterPayu(req, {
     txnid,
     appReturn: "appReturn" in result ? result.appReturn : body.udf1,
-    next: req.nextUrl.searchParams.get("next"),
+    next: req.nextUrl.searchParams.get("next") || body.udf2 || undefined,
   });
 }
 

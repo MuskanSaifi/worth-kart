@@ -54,6 +54,7 @@ export default async function AppPayPage({ searchParams }: PageProps) {
     productInfo: `WorthKart app order ${order.orderNumber}`,
     returnUrl: callback.toString(),
     udf1: appReturn,
+    udf2: "app",
   });
 
   return (

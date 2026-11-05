@@ -8,6 +8,7 @@ import { buildPayuCheckout, isOnlinePaymentMethod } from "@/lib/payu-pg";
 import { getPayuConfigError, isPayuConfigured } from "@/lib/payu";
 import { getAppBaseUrl } from "@/lib/app-url";
 import { cancelPendingOrder } from "@/lib/order-fulfillment";
+import { assertCheckoutLines, CheckoutError } from "@/lib/checkout-products";
 
 export async function GET() {
   try {
@@ -46,6 +47,10 @@ export async function POST(req: NextRequest) {
     if (!cart || cart.items.length === 0) {
       return NextResponse.json({ error: "Cart is empty" }, { status: 400 });
     }
+
+    await assertCheckoutLines(
+      cart.items.map((item) => ({ productId: item.productId, quantity: item.quantity }))
+    );
 
     const address = await prisma.address.findFirst({
       where: { id: parsed.data.addressId, userId: session.user.id },
@@ -198,6 +203,9 @@ export async function POST(req: NextRequest) {
       );
     }
   } catch (error) {
+    if (error instanceof CheckoutError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error("[orders] checkout failed:", error);
     return NextResponse.json({ error: "Checkout failed" }, { status: 500 });
   }
