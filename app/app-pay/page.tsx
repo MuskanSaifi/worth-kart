@@ -1,94 +1,67 @@
-"use client";
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { getCustomerEmailForPayment } from "@/lib/user-email";
+import { getAppBaseUrl } from "@/lib/app-url";
+import { buildPayuCheckout } from "@/lib/payu-pg";
+import { PayuAutoSubmitForm } from "@/components/payments/PayuAutoSubmitForm";
 
-import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
-
-type CashfreeCheckout = {
-  checkout: (opts: {
-    paymentSessionId: string;
-    redirectTarget?: string;
-  }) => Promise<{ error?: { message?: string } }>;
+type PageProps = {
+  searchParams: Promise<{ order_id?: string; app_return?: string }>;
 };
 
-declare global {
-  interface Window {
-    Cashfree?: (opts: { mode: string }) => CashfreeCheckout;
+export default async function AppPayPage({ searchParams }: PageProps) {
+  const sp = await searchParams;
+  const orderNumber = (sp.order_id || "").trim();
+  const appReturn = (sp.app_return || "").trim();
+
+  if (!orderNumber) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4 text-center">
+        <p className="text-sm text-muted">Payment session missing</p>
+      </div>
+    );
   }
-}
 
-function loadCashfreeSdk(): Promise<NonNullable<typeof window.Cashfree>> {
-  return new Promise((resolve, reject) => {
-    if (window.Cashfree) return resolve(window.Cashfree);
-    const script = document.createElement("script");
-    script.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
-    script.async = true;
-    script.onload = () => {
-      if (window.Cashfree) resolve(window.Cashfree);
-      else reject(new Error("Cashfree SDK failed to load"));
-    };
-    script.onerror = () => reject(new Error("Failed to load Cashfree SDK"));
-    document.body.appendChild(script);
+  const order = await prisma.order.findFirst({
+    where: { orderNumber },
+    include: { user: true, address: true },
   });
-}
 
-function AppPayContent() {
-  const searchParams = useSearchParams();
-  const [message, setMessage] = useState("Opening payment gateway...");
+  if (!order) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4 text-center">
+        <p className="text-sm text-muted">Order not found</p>
+      </div>
+    );
+  }
 
-  useEffect(() => {
-    const paymentSessionId = searchParams.get("session_id");
-    const mode = searchParams.get("mode") || "sandbox";
-    if (!paymentSessionId) {
-      setMessage("Payment session missing");
-      return;
-    }
+  if (order.paymentStatus === "PAID") {
+    const q = new URLSearchParams({ order_id: order.orderNumber });
+    if (appReturn) q.set("app_return", appReturn);
+    redirect(`/app-pay/return?${q.toString()}`);
+  }
 
-    let mounted = true;
-    (async () => {
-      try {
-        const Cashfree = await loadCashfreeSdk();
-        const cashfree = Cashfree({
-          mode: mode === "production" ? "production" : "sandbox",
-        });
-        const result = await cashfree.checkout({
-          paymentSessionId,
-          redirectTarget: "_self",
-        });
-        if (mounted && result?.error?.message) {
-          setMessage(result.error.message);
-        }
-      } catch (error) {
-        if (mounted) {
-          setMessage(error instanceof Error ? error.message : "Could not open payment gateway");
-        }
-      }
-    })();
+  const origin = getAppBaseUrl() || "https://worthkart.in";
+  const callback = new URL(`${origin}/api/payments/payu/callback`);
+  callback.searchParams.set("next", "app");
 
-    return () => {
-      mounted = false;
-    };
-  }, [searchParams]);
+  const checkout = buildPayuCheckout({
+    orderId: order.orderNumber,
+    amount: order.total,
+    customerName: order.address.name || order.user.name || "Customer",
+    customerEmail: getCustomerEmailForPayment(order.user),
+    customerPhone: order.address.phone || order.user.phone || "9999999999",
+    productInfo: `WorthKart app order ${order.orderNumber}`,
+    returnUrl: callback.toString(),
+    udf1: appReturn,
+  });
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 text-center">
-      <div>
-        <h1 className="text-2xl font-bold mb-3">Cashfree Payment</h1>
-        <p className="text-sm text-muted">{message}</p>
+    <div className="min-h-screen flex items-center justify-center px-4">
+      <div className="max-w-md w-full">
+        <h1 className="text-2xl font-bold mb-3 text-center">PayU Payment</h1>
+        <PayuAutoSubmitForm action={checkout.action} params={checkout.params} />
       </div>
     </div>
-  );
-}
-
-export default function AppPayPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center px-4 text-center">
-          <p className="text-sm text-muted">Opening payment gateway...</p>
-        </div>
-      }
-    >
-      <AppPayContent />
-    </Suspense>
   );
 }

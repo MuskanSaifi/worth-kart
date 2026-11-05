@@ -19,7 +19,10 @@ export default async function SellerWarehousePage() {
 
   return (
     <div>
-      <SellerPageHeader title="Warehouse" description="Manage pickup address and business details" />
+      <SellerPageHeader
+        title="Warehouse"
+        description="Shiprocket riders pick up orders from this warehouse address"
+      />
 
       {seller.status === "BLOCKED" && (
         <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-800">
@@ -87,11 +90,19 @@ export default async function SellerWarehousePage() {
             <div className="p-2 bg-purple-100 rounded-lg"><MapPin size={20} className="text-purple-600" /></div>
             <div>
               <p className="font-semibold text-gray-800">Pickup Address</p>
+              <p className="text-xs text-gray-500 mt-1">
+                Courier collects parcels from here — not from WorthKart.
+              </p>
               <div className="mt-3 text-sm text-gray-600">
                 {seller.pickupAddress ? (
                   <>
                     <p>{seller.pickupAddress}</p>
                     <p className="mt-1">{seller.city}, {seller.state} - {seller.pincode}</p>
+                    {seller.shiprocketPickupCode ? (
+                      <p className="mt-2 text-xs text-green-700">
+                        Shiprocket warehouse: {seller.shiprocketPickupCode}
+                      </p>
+                    ) : null}
                   </>
                 ) : (
                   <p className="text-gray-400">No pickup address set</p>

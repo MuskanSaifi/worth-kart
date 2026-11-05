@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   // block is required so a leftover webpack() config does not fail the build.
   turbopack: {},
   serverExternalPackages: ["@prisma/client", "prisma", "bcryptjs"],
-  // Allow LAN IPs to access Next.js dev resources (needed for app/Cashfree SDK on phone)
+  // Allow LAN IPs to access Next.js dev resources (needed for app checkout on phone)
   allowedDevOrigins: [
     "localhost:8081",
     "127.0.0.1:8081",

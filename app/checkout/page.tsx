@@ -26,47 +26,19 @@ interface Address {
   isDefault: boolean;
 }
 
-type CashfreeCheckout = {
-  checkout: (opts: {
-    paymentSessionId: string;
-    redirectTarget?: string;
-  }) => Promise<{ error?: { message?: string } }>;
-};
-
-declare global {
-  interface Window {
-    Cashfree?: (opts: { mode: string }) => CashfreeCheckout;
+function submitPayuForm(action: string, params: Record<string, string>) {
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = action;
+  for (const [name, value] of Object.entries(params)) {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = value;
+    form.appendChild(input);
   }
-}
-
-function loadCashfreeSdk(): Promise<NonNullable<typeof window.Cashfree>> {
-  return new Promise((resolve, reject) => {
-    if (window.Cashfree) {
-      resolve(window.Cashfree);
-      return;
-    }
-
-    const existing = document.querySelector('script[data-cashfree-sdk="true"]');
-    if (existing) {
-      existing.addEventListener("load", () => {
-        if (window.Cashfree) resolve(window.Cashfree);
-        else reject(new Error("Cashfree SDK failed to load"));
-      });
-      existing.addEventListener("error", () => reject(new Error("Failed to load Cashfree SDK")));
-      return;
-    }
-
-    const script = document.createElement("script");
-    script.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
-    script.async = true;
-    script.dataset.cashfreeSdk = "true";
-    script.onload = () => {
-      if (window.Cashfree) resolve(window.Cashfree);
-      else reject(new Error("Cashfree SDK failed to load"));
-    };
-    script.onerror = () => reject(new Error("Failed to load Cashfree SDK"));
-    document.body.appendChild(script);
-  });
+  document.body.appendChild(form);
+  form.submit();
 }
 
 export default function CheckoutPage() {
@@ -217,16 +189,8 @@ export default function CheckoutPage() {
         return;
       }
 
-      if (data.paymentSessionId) {
-        const Cashfree = await loadCashfreeSdk();
-        const cashfree = Cashfree({ mode: data.cashfreeMode || "sandbox" });
-        const result = await cashfree.checkout({
-          paymentSessionId: data.paymentSessionId,
-          redirectTarget: "_self",
-        });
-        if (result?.error?.message) {
-          setError(result.error.message);
-        }
+      if (data.payu?.action && data.payu?.params) {
+        submitPayuForm(data.payu.action as string, data.payu.params as Record<string, string>);
         return;
       }
 
@@ -433,7 +397,7 @@ export default function CheckoutPage() {
                 {
                   id: "ONLINE",
                   label: "Pay Online",
-                  hint: "Secure pay to WorthKart · UPI / Card / NetBanking (Cashfree)",
+                  hint: "Secure pay to WorthKart · UPI / Card / NetBanking (PayU)",
                 },
                 {
                   id: "COD",

@@ -1,15 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createCashfreePgOrder, isOnlinePaymentMethod } from "@/lib/cashfree-pg";
-import {
-  cashfreePgMode,
-  getAppBaseUrl,
-  getCashfreePgConfigError,
-  getRequestPublicOrigin,
-  isCashfreePgConfigured,
-} from "@/lib/cashfree";
+import { isOnlinePaymentMethod } from "@/lib/payu-pg";
+import { getPayuConfigError, isPayuConfigured, payuMode } from "@/lib/payu";
+import { getAppBaseUrl, getRequestPublicOrigin } from "@/lib/app-url";
 import { requireAppUser } from "@/lib/app-auth";
 import { prisma } from "@/lib/prisma";
-import { getCustomerEmailForPayment } from "@/lib/user-email";
 import { generateOrderNumber } from "@/lib/utils";
 import { cancelPendingOrder } from "@/lib/order-fulfillment";
 import { canDownloadOrderInvoice } from "@/lib/tax-invoice";
@@ -22,47 +16,13 @@ type AppCheckoutBody = {
 };
 
 function httpsCheckoutOrigin(publicOrigin: string) {
-  if (cashfreePgMode() !== "production") return publicOrigin.replace(/\/$/, "");
+  if (payuMode() !== "live") return publicOrigin.replace(/\/$/, "");
   if (/^https:\/\//i.test(publicOrigin) && !/192\.168\.|10\.|localhost|127\.0\.0\.1/i.test(publicOrigin)) {
     return publicOrigin.replace(/\/$/, "");
   }
   const configured = getAppBaseUrl();
   if (/^https:\/\//i.test(configured)) return configured.replace(/\/$/, "");
   return "https://worthkart.in";
-}
-
-function normalizeReturnUrl(
-  returnUrl: string | undefined,
-  orderNumber: string,
-  publicOrigin: string
-) {
-  // Cashfree needs a reachable http(s) URL — never exp:// for phone testing.
-  const origin = httpsCheckoutOrigin(publicOrigin);
-  let base = returnUrl?.trim() || `${origin}/app-pay/return`;
-  let appReturnParam = "";
-  try {
-    const parsed = new URL(base);
-    appReturnParam = parsed.searchParams.get("app_return") || "";
-  } catch {
-    /* keep base as-is */
-  }
-
-  if (/^(exp|worthkart):\/\//i.test(base) || /localhost|127\.0\.0\.1|192\.168\.|10\./i.test(base)) {
-    base = `${origin}/app-pay/return`;
-  }
-
-  try {
-    const url = new URL(base);
-    if (appReturnParam) url.searchParams.set("app_return", appReturnParam);
-    url.searchParams.set("order_id", orderNumber);
-    return url.toString();
-  } catch {
-    const separator = base.includes("?") ? "&" : "?";
-    const appPart = appReturnParam
-      ? `app_return=${encodeURIComponent(appReturnParam)}&`
-      : "";
-    return `${base}${separator}${appPart}order_id=${encodeURIComponent(orderNumber)}`;
-  }
 }
 
 export async function GET(req: NextRequest) {
@@ -151,12 +111,12 @@ export async function POST(req: NextRequest) {
         : "COD";
 
     const isOnline = isOnlinePaymentMethod(paymentMethod);
-    const cashfreeConfigError = isOnline ? getCashfreePgConfigError() : null;
-    if (isOnline && (!isCashfreePgConfigured() || cashfreeConfigError)) {
+    const payuConfigError = isOnline ? getPayuConfigError() : null;
+    if (isOnline && (!isPayuConfigured() || payuConfigError)) {
       return NextResponse.json(
         {
           error:
-            cashfreeConfigError ||
+            payuConfigError ||
             "Online payment is not configured. Please use Cash on Delivery.",
         },
         { status: 503 }
@@ -239,31 +199,22 @@ export async function POST(req: NextRequest) {
     try {
       const publicOrigin = getRequestPublicOrigin(req);
       const checkoutOrigin = httpsCheckoutOrigin(publicOrigin);
-      const pgMode = cashfreePgMode() === "production" ? "production" : "sandbox";
-      const pgOrder = await createCashfreePgOrder({
-        orderId: order.orderNumber,
-        amount: total,
-        customerId: user.id,
-        customerName: address.name || user.name || "Customer",
-        customerEmail: getCustomerEmailForPayment(user),
-        customerPhone: address.phone || user.phone || "9999999999",
-        orderNote: `WorthKart app order ${order.orderNumber}`,
-        returnUrl: normalizeReturnUrl(body.returnUrl, order.orderNumber, publicOrigin),
-      });
+      let appReturn = "";
+      try {
+        const parsedReturn = body.returnUrl ? new URL(body.returnUrl) : null;
+        appReturn = parsedReturn?.searchParams.get("app_return") || "";
+      } catch {
+        /* ignore */
+      }
 
-      // Cashfree hosted "#session_id=" URL is unreliable (esp. Expo web popups).
-      // Open checkout via our Next.js bridge page + official JS SDK instead.
       const paymentPageUrl =
         `${checkoutOrigin}/app-pay` +
-        `?session_id=${encodeURIComponent(pgOrder.payment_session_id)}` +
-        `&mode=${encodeURIComponent(pgMode)}` +
-        `&order_id=${encodeURIComponent(order.orderNumber)}`;
+        `?order_id=${encodeURIComponent(order.orderNumber)}` +
+        (appReturn ? `&app_return=${encodeURIComponent(appReturn)}` : "");
 
       return NextResponse.json(
         {
           order,
-          paymentSessionId: pgOrder.payment_session_id,
-          cashfreeMode: pgMode,
           paymentPageUrl,
         },
         { status: 201 }

@@ -4,11 +4,11 @@ import {
   transitionOrderStatus,
 } from "@/lib/order-lifecycle";
 import { initiateRefundForCancelledOrder } from "@/lib/order-refund";
-import { isOnlinePaymentMethod } from "@/lib/cashfree-pg";
+import { isOnlinePaymentMethod } from "@/lib/payu-pg";
 
 /**
  * Shared cancel pipeline for website + app:
- * restock → cancel status → Cashfree refund if online paid.
+ * restock → cancel status → PayU refund if online paid.
  */
 export async function cancelBuyerOrder(opts: {
   orderId: string;

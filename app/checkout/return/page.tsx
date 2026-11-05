@@ -23,7 +23,7 @@ function CheckoutReturnContent() {
 
     const verify = async (attempt = 0): Promise<void> => {
       const res = await fetch(
-        `/api/payments/cashfree/verify?order_id=${encodeURIComponent(orderId)}`,
+        `/api/payments/payu/verify?order_id=${encodeURIComponent(orderId)}`,
         { credentials: "include" }
       );
       const data = await res.json();

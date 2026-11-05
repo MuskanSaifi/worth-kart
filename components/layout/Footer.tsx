@@ -4,8 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { sitePagePath, type SitePageSection } from "@/lib/site-page-admin";
 import { COMPANY } from "@/lib/company";
 
-/** Exact titles Cashfree looks for when whitelisting the website. */
-const CASHFREE_LEGAL_LINKS = [
+/** Policy links shown in the footer (PayU / store reviewers look for these). */
+const POLICY_FOOTER_LINKS = [
   { label: "Contact Us", href: "/contact-us" },
   { label: "Refunds & Cancellations", href: "/refunds-cancellations" },
   { label: "Terms & Conditions", href: "/terms-and-conditions" },
@@ -92,7 +92,7 @@ export async function Footer() {
               Important
             </h4>
             <ul className="space-y-2.5">
-              {CASHFREE_LEGAL_LINKS.map((link) => (
+              {POLICY_FOOTER_LINKS.map((link) => (
                 <li key={link.href}>
                   <Link href={link.href} className="text-sm hover:text-white transition-colors">
                     {link.label}

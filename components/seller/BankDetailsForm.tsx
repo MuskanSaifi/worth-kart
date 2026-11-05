@@ -157,7 +157,7 @@ export function BankDetailsForm({
       ) : (
         <form onSubmit={submit} className="mt-3 space-y-3">
           <p className="text-xs text-blue-700 bg-blue-50 border border-blue-200 rounded-lg p-2">
-            Account number + IFSC are verified live with the bank (Cashfree). Name must match your business/GST name.
+            Account number + IFSC are checked against the IFSC directory. Name must match your business/GST name.
           </p>
 
           <div>

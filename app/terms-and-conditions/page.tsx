@@ -28,7 +28,7 @@ export default function TermsAndConditionsPage() {
         {COMPANY.brand} is an Indian online marketplace connecting buyers with
         independent sellers for the sale of goods (electronics, fashion, beauty,
         home and more). Payments for orders are collected by {COMPANY.legalName}{" "}
-        through licensed payment partners (including Cashfree) and settled to
+        through licensed payment partners (including PayU) and settled to
         sellers as per our seller agreement.
       </p>
 

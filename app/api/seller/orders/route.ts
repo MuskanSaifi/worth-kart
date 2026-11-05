@@ -45,13 +45,16 @@ async function ensureShipmentForItem(
     productSku: item.product.slug,
     address: item.order.address,
     seller: {
+      id: seller.id,
       businessName: seller.businessName,
       pickupAddress: seller.pickupAddress,
       city: seller.city,
       state: seller.state,
       pincode: seller.pincode,
+      gstNumber: seller.gstNumber,
       phone: seller.user.phone,
       email: seller.user.email,
+      shiprocketPickupCode: seller.shiprocketPickupCode,
     },
   });
 

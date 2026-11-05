@@ -3,7 +3,7 @@ export function isInternalBuyerEmail(email?: string | null): boolean {
   return !!email?.endsWith("@users.worthkart.in");
 }
 
-/** Cashfree and receipts: use verified email, else a stable phone-based fallback. */
+/** PayU and receipts: use verified email, else a stable phone-based fallback. */
 export function getCustomerEmailForPayment(user: {
   email: string;
   emailVerified?: boolean;

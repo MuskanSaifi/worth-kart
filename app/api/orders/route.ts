@@ -4,11 +4,9 @@ import { getCustomerEmailForPayment } from "@/lib/user-email";
 import { requireAuth } from "@/lib/auth";
 import { checkoutSchema } from "@/lib/validations";
 import { generateOrderNumber } from "@/lib/utils";
-import {
-  createCashfreePgOrder,
-  isOnlinePaymentMethod,
-} from "@/lib/cashfree-pg";
-import { cashfreePgMode, getCashfreePgConfigError, isCashfreePgConfigured } from "@/lib/cashfree";
+import { buildPayuCheckout, isOnlinePaymentMethod } from "@/lib/payu-pg";
+import { getPayuConfigError, isPayuConfigured } from "@/lib/payu";
+import { getAppBaseUrl } from "@/lib/app-url";
 import { cancelPendingOrder } from "@/lib/order-fulfillment";
 
 export async function GET() {
@@ -80,12 +78,12 @@ export async function POST(req: NextRequest) {
         : "COD";
 
     const isOnline = isOnlinePaymentMethod(paymentMethod);
-    const cashfreeConfigError = isOnline ? getCashfreePgConfigError() : null;
-    if (isOnline && (!isCashfreePgConfigured() || cashfreeConfigError)) {
+    const payuConfigError = isOnline ? getPayuConfigError() : null;
+    if (isOnline && (!isPayuConfigured() || payuConfigError)) {
       return NextResponse.json(
         {
           error:
-            cashfreeConfigError ||
+            payuConfigError ||
             "Online payment is not configured. Please use Cash on Delivery.",
         },
         { status: 503 }
@@ -168,27 +166,27 @@ export async function POST(req: NextRequest) {
     });
 
     try {
-      const pgOrder = await createCashfreePgOrder({
+      const origin = getAppBaseUrl() || "https://worthkart.in";
+      const payu = buildPayuCheckout({
         orderId: order.orderNumber,
         amount: total,
-        customerId: session.user.id,
         customerName: address.name || user.name || "Customer",
         customerEmail: getCustomerEmailForPayment(user),
         customerPhone: address.phone || user.phone || "9999999999",
-        orderNote: `WorthKart order ${order.orderNumber}`,
+        productInfo: `WorthKart order ${order.orderNumber}`,
+        returnUrl: `${origin}/api/payments/payu/callback`,
       });
 
       return NextResponse.json(
         {
           order,
-          paymentSessionId: pgOrder.payment_session_id,
-          cashfreeMode: cashfreePgMode(),
+          payu,
         },
         { status: 201 }
       );
     } catch (error) {
       await cancelPendingOrder(order.id);
-      console.error("[cashfree] create order failed:", error);
+      console.error("[payu] create order failed:", error);
       return NextResponse.json(
         {
           error:

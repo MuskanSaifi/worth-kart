@@ -85,6 +85,7 @@ export async function GET(req: NextRequest) {
         city: seller.city,
         state: seller.state,
         pincode: seller.pincode,
+        shiprocketPickupCode: seller.shiprocketPickupCode,
         rating: seller.rating,
         totalSales: seller.totalSales,
       },
@@ -97,7 +98,7 @@ export async function GET(req: NextRequest) {
         commissionPercent: Math.round(PLATFORM_COMMISSION_RATE * 100),
         payoutSchedule: "Every Wednesday · bank transfer after delivery",
         flowHint:
-          "Customer pays WorthKart (Cashfree). After delivery, your share (after 10% commission) is added to Pending Payout.",
+          "Customer pays WorthKart (PayU). After delivery, your share (after 10% commission) is added to Pending Payout.",
         settlements,
         items,
       },

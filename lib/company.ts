@@ -1,4 +1,4 @@
-/** Public business identity shown on legal pages (Cashfree / Play / App Store). */
+/** Public business identity shown on legal pages (PayU / Play / App Store). */
 export const COMPANY = {
   brand: "WorthKart",
   legalName: "WORTHKART MARKETPLACE PRIVATE LIMITED",

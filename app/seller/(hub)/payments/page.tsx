@@ -49,7 +49,7 @@ export default function SellerPaymentsPage() {
         <p className="font-semibold">How payouts work</p>
         <p className="mt-1 text-violet-800/90">
           {payments?.flowHint ||
-            `Buyers pay WorthKart via Cashfree (or COD). After successful delivery, ${commission}% commission is deducted and the rest goes to Pending Payout. Bank transfer every Wednesday.`}
+            `Buyers pay WorthKart via PayU (or COD). After successful delivery, ${commission}% commission is deducted and the rest goes to Pending Payout. Bank transfer every Wednesday.`}
         </p>
       </div>
 

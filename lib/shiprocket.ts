@@ -1,4 +1,5 @@
 import type { OrderStatus } from "@/lib/order-status";
+import { prisma } from "@/lib/prisma";
 
 const SHIPROCKET_BASE = "https://apiv2.shiprocket.in/v1/external";
 
@@ -45,13 +46,16 @@ export type CreateShipmentInput = {
     pincode: string;
   };
   seller: {
+    id: string;
     businessName: string;
     pickupAddress: string | null;
     city: string | null;
     state: string | null;
     pincode: string | null;
+    gstNumber?: string | null;
     phone?: string | null;
     email?: string | null;
+    shiprocketPickupCode?: string | null;
   };
 };
 
@@ -127,10 +131,26 @@ async function getShiprocketToken(): Promise<string> {
   return data.token;
 }
 
-async function shiprocketFetch<T>(
+function shiprocketErrorMessage(data: unknown, fallback: string): string {
+  if (!data || typeof data !== "object") return fallback;
+  const d = data as Record<string, unknown>;
+  if (typeof d.message === "string" && d.message.trim()) return d.message;
+  if (d.message && typeof d.message === "object") {
+    const parts: string[] = [];
+    for (const [key, value] of Object.entries(d.message as Record<string, unknown>)) {
+      const text = Array.isArray(value) ? value.map(String).join(", ") : String(value);
+      parts.push(`${key}: ${text}`);
+    }
+    if (parts.length) return parts.join(" | ");
+  }
+  if (typeof d.error === "string" && d.error.trim()) return d.error;
+  return fallback;
+}
+
+async function shiprocketRequest<T>(
   path: string,
   init: RequestInit = {}
-): Promise<T> {
+): Promise<{ ok: boolean; status: number; data: T }> {
   const token = await getShiprocketToken();
   const res = await fetch(`${SHIPROCKET_BASE}${path}`, {
     ...init,
@@ -140,13 +160,167 @@ async function shiprocketFetch<T>(
       ...(init.headers || {}),
     },
   });
-  const data = (await res.json()) as T & { message?: string; status_code?: number };
-  if (!res.ok) {
-    throw new Error(
-      (data as { message?: string }).message || `Shiprocket ${path} failed (${res.status})`
-    );
+  let data = {} as T;
+  try {
+    data = (await res.json()) as T;
+  } catch {
+    data = {} as T;
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
+async function shiprocketFetch<T>(
+  path: string,
+  init: RequestInit = {}
+): Promise<T> {
+  const { ok, status, data } = await shiprocketRequest<T>(path, init);
+  if (!ok) {
+    throw new Error(shiprocketErrorMessage(data, `Shiprocket ${path} failed (${status})`));
   }
   return data;
+}
+
+type WarehousePickup = {
+  nickname: string;
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  address2: string;
+  city: string;
+  state: string;
+  pincode: string;
+  gstin?: string;
+};
+
+/** Stable Shiprocket pickup nickname for this seller warehouse (max 36 chars). */
+export function sellerPickupNickname(sellerId: string, pincode: string): string {
+  const id = sellerId.replace(/[^a-zA-Z0-9]/g, "").slice(-12).toUpperCase();
+  const pin = pincode.replace(/\D/g, "").slice(0, 6);
+  return `WK${id}${pin}`.slice(0, 36);
+}
+
+function requireSellerWarehouse(seller: CreateShipmentInput["seller"]): WarehousePickup {
+  const pickupAddress = seller.pickupAddress?.trim() || "";
+  const city = seller.city?.trim() || "";
+  const state = seller.state?.trim() || "";
+  const pincode = (seller.pincode || "").replace(/\D/g, "");
+  const phone = (seller.phone || "").replace(/\D/g, "").slice(-10);
+  const email = (seller.email || "").trim() || "orders@worthkart.in";
+
+  if (pickupAddress.length < 8 || !city || !state || pincode.length !== 6) {
+    throw new Error(
+      "Complete warehouse pickup address (address, city, state, 6-digit pincode) in Seller Hub → Warehouse. Shiprocket picks up from this warehouse."
+    );
+  }
+  if (phone.length !== 10) {
+    throw new Error("Seller mobile is required so Shiprocket can schedule warehouse pickup.");
+  }
+
+  return {
+    nickname: sellerPickupNickname(seller.id, pincode),
+    name: (seller.businessName || "WorthKart Seller").slice(0, 50),
+    email,
+    phone,
+    address: pickupAddress.slice(0, 80),
+    address2: pickupAddress.slice(80, 160),
+    city,
+    state,
+    pincode,
+    gstin: seller.gstNumber?.trim() || undefined,
+  };
+}
+
+function alreadyRegistered(message: string): boolean {
+  const s = message.toLowerCase();
+  return (
+    s.includes("already") ||
+    s.includes("exist") ||
+    s.includes("has been added") ||
+    s.includes("duplicate")
+  );
+}
+
+type ShiprocketPickupRow = {
+  pickup_location?: string;
+  pin_code?: string | number;
+  status?: number;
+};
+
+/**
+ * Register this seller's warehouse as a Shiprocket pickup location (vendor address).
+ * Courier then picks from that warehouse, not WorthKart's primary address.
+ */
+async function ensureSellerPickupLocation(
+  seller: CreateShipmentInput["seller"]
+): Promise<string> {
+  const warehouse = requireSellerWarehouse(seller);
+
+  if (seller.shiprocketPickupCode === warehouse.nickname) {
+    return warehouse.nickname;
+  }
+
+  const listed = await shiprocketRequest<{
+    data?: { shipping_address?: ShiprocketPickupRow[] };
+  }>("/settings/company/pickup");
+
+  const existing = listed.data.data?.shipping_address?.find(
+    (row) =>
+      (row.pickup_location || "").trim().toLowerCase() === warehouse.nickname.toLowerCase()
+  );
+  if (existing) {
+    await persistPickupCode(seller.id, warehouse.nickname);
+    return warehouse.nickname;
+  }
+
+  const added = await shiprocketRequest<{ success?: boolean; message?: unknown }>(
+    "/settings/company/addpickup",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        pickup_location: warehouse.nickname,
+        name: warehouse.name,
+        email: warehouse.email,
+        phone: Number(warehouse.phone),
+        address: warehouse.address,
+        address_2: warehouse.address2,
+        city: warehouse.city,
+        state: warehouse.state,
+        country: "India",
+        pin_code: Number(warehouse.pincode),
+        address_type: "vendor",
+        vendor_name: warehouse.name,
+        ...(warehouse.gstin ? { gstin: warehouse.gstin } : {}),
+      }),
+    }
+  );
+
+  const message = shiprocketErrorMessage(added.data, "");
+  const ok =
+    added.ok &&
+    (added.data as { success?: boolean }).success !== false &&
+    !/fail|error|invalid/i.test(message);
+
+  if (!ok && !alreadyRegistered(message)) {
+    throw new Error(
+      message ||
+        "Could not register seller warehouse as Shiprocket pickup location. Check address has house/shop number."
+    );
+  }
+
+  await persistPickupCode(seller.id, warehouse.nickname);
+  return warehouse.nickname;
+}
+
+async function persistPickupCode(sellerId: string, nickname: string) {
+  try {
+    await prisma.sellerProfile.update({
+      where: { id: sellerId },
+      data: { shiprocketPickupCode: nickname },
+    });
+  } catch (e) {
+    console.warn("[shiprocket] persist pickup code", e);
+  }
 }
 
 function paymentMethodForShiprocket(method: string, paymentStatus: string): string {
@@ -155,12 +329,13 @@ function paymentMethodForShiprocket(method: string, paymentStatus: string): stri
 }
 
 async function createLiveShipment(input: CreateShipmentInput): Promise<ShipmentResult> {
+  const pickupLocation = await ensureSellerPickupLocation(input.seller);
   const weight = Math.max(0.5, input.productWeightKg || 0.5);
 
   const orderPayload = {
     order_id: `${input.orderNumber}-${input.orderItemId.slice(-6)}`,
     order_date: new Date().toISOString().slice(0, 19).replace("T", " "),
-    pickup_location: input.seller.businessName.slice(0, 36) || "Primary",
+    pickup_location: pickupLocation,
     billing_customer_name: input.address.name,
     billing_last_name: "",
     billing_address: input.address.line1,

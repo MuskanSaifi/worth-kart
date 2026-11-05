@@ -3,7 +3,6 @@
 import { useState, Suspense } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
 import { Loader2, Smartphone } from "lucide-react";
 import { OtpModal } from "@/components/otp/OtpModal";
 
@@ -133,19 +132,6 @@ function LoginForm() {
               )}
             </button>
           </form>
-
-          <div className="mt-6 text-center text-sm text-muted">
-            No separate signup needed — mobile OTP creates your buyer account.
-            Complete name &amp; address anytime from Profile.
-          </div>
-          <p className="mt-3 text-center text-xs text-muted">
-            Same mobile works for shopping. Sellers can also open Seller Hub separately.
-          </p>
-          <div className="mt-2 text-center text-sm">
-            <Link href="/seller/login" className="text-primary font-semibold hover:underline">
-              Seller Login →
-            </Link>
-          </div>
         </div>
       </div>
 

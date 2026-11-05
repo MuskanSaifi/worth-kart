@@ -1,16 +1,13 @@
 import { prisma } from "@/lib/prisma";
-import {
-  createCashfreeOrderRefund,
-  isOnlinePaymentMethod,
-} from "@/lib/cashfree-pg";
-import { isCashfreePgConfigured } from "@/lib/cashfree";
+import { createPayuOrderRefund, isOnlinePaymentMethod } from "@/lib/payu-pg";
+import { isPayuConfigured } from "@/lib/payu";
 import { recordOrderEvent } from "@/lib/order-lifecycle";
 
 export const REFUND_ETA_COPY =
   "Refund usually reaches you in 1–3 business days for UPI, and 3–5 business days for cards / net banking. Bank may take a little longer after WorthKart initiates the refund.";
 
 /**
- * After buyer cancel (or admin): refund paid online orders via Cashfree.
+ * After buyer cancel (or admin): refund paid online orders via PayU.
  * COD / unpaid → no gateway refund.
  */
 export async function initiateRefundForCancelledOrder(orderId: string) {
@@ -35,12 +32,12 @@ export async function initiateRefundForCancelledOrder(orderId: string) {
     return { refunded: false, reason: "cod" as const };
   }
 
-  if (!isCashfreePgConfigured()) {
+  if (!isPayuConfigured()) {
     await recordOrderEvent({
       orderId,
       title: "Refund pending",
       message:
-        "Online payment was received but Cashfree is not configured. Contact support for manual refund.",
+        "Online payment was received but PayU is not configured. Contact support for manual refund.",
       source: "system",
     });
     return { refunded: false, reason: "not_configured" as const };
@@ -50,11 +47,11 @@ export async function initiateRefundForCancelledOrder(orderId: string) {
   const amount = order.total;
 
   try {
-    const result = await createCashfreeOrderRefund({
+    const result = await createPayuOrderRefund({
       orderId: order.orderNumber,
+      mihpayid: order.gatewayPaymentId,
       refundId,
       amount,
-      note: `Cancel refund for ${order.orderNumber}`,
     });
 
     const status = (
@@ -114,7 +111,7 @@ export async function initiateRefundForCancelledOrder(orderId: string) {
     await recordOrderEvent({
       orderId,
       title: "Refund failed",
-      message: `Could not auto-refund via Cashfree (${message}). Our team will process this manually — contact support with order ${order.orderNumber}.`,
+      message: `Could not auto-refund via PayU (${message}). Our team will process this manually — contact support with order ${order.orderNumber}.`,
       source: "system",
     });
 
@@ -122,7 +119,7 @@ export async function initiateRefundForCancelledOrder(orderId: string) {
   }
 }
 
-/** Apply Cashfree refund webhook status updates. */
+/** Apply PayU refund webhook status updates. */
 export async function applyRefundWebhookStatus(opts: {
   orderNumber: string;
   refundId?: string;

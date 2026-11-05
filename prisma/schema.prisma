@@ -98,6 +98,8 @@ model SellerProfile {
   city          String?
   state         String?
   pincode       String?
+  /// Shiprocket pickup nickname (WK + seller + pincode). Courier picks from this warehouse.
+  shiprocketPickupCode String?
   profileImage  String?
   profileImagePublicId String?
   status        SellerStatus @default(PENDING)
