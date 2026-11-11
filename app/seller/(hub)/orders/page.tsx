@@ -185,7 +185,8 @@ function OrdersContent() {
   const listTopRef = useRef<HTMLDivElement>(null);
 
   const status = searchParams.get("status") || "";
-  const datePreset = isDatePreset(searchParams.get("date")) ? searchParams.get("date")! : "all";
+  const rawDate = searchParams.get("date");
+  const datePreset: DatePreset = isDatePreset(rawDate) ? rawDate : "all";
   const fromParam = searchParams.get("from") || "";
   const toParam = searchParams.get("to") || "";
   const pageFromUrl = Number.parseInt(searchParams.get("page") || "1", 10);

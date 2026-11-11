@@ -170,7 +170,8 @@ function OrdersShell({
 function OrdersContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const tab = isTab(searchParams.get("tab")) ? searchParams.get("tab")! : "all";
+  const rawTab = searchParams.get("tab");
+  const tab: FilterTab = isTab(rawTab) ? rawTab : "all";
   const pageFromUrl = Number.parseInt(searchParams.get("page") || "1", 10);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);

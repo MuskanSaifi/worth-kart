@@ -143,7 +143,7 @@ export function SellerSidebar({ businessName, noticeCount = 0 }: SellerSidebarPr
         ))}
         <button
           type="button"
-          onClick={startSellerLearningTour}
+          onClick={() => startSellerLearningTour("hub")}
           className="mt-3 w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-violet-200 hover:bg-white/5 hover:text-white"
         >
           <GraduationCap size={17} />
