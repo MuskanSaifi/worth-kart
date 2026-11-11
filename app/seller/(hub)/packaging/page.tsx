@@ -2,8 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { SellerPageHeader, SellerCard } from "@/components/seller/SellerPageHeader";
-import { Barcode, Download, CheckCircle, Loader2 } from "lucide-react";
+import { Barcode, Download, CheckCircle, FileText, Loader2 } from "lucide-react";
 import { notify } from "@/lib/notify";
+import { openSellerPdf } from "@/components/seller/openSellerPdf";
+import { SellerHintButton } from "@/components/seller/SellerHintButton";
 
 type PackItem = {
   id: string;
@@ -73,7 +75,11 @@ export default function SellerPackagingPage() {
             : o
         )
       );
-      if (data.labelUrl) window.open(data.labelUrl, "_blank");
+      try {
+        await openSellerPdf(`/api/seller/labels/${orderItemId}`);
+      } catch (e) {
+        notify.error(e instanceof Error ? e.message : "Could not open label PDF");
+      }
     } finally {
       setBusyId(null);
     }
@@ -87,7 +93,7 @@ export default function SellerPackagingPage() {
     <div>
       <SellerPageHeader
         title="Barcoded Packaging"
-        description="Download shipping labels for your orders"
+        description="Label PDF print karke dotted line se kaato, box ke UPAR chipkao. Invoice andar rakho."
         action={
           orders.some((o) => !o.labelDownloaded) ? (
             <button
@@ -116,7 +122,7 @@ export default function SellerPackagingPage() {
         <div className="space-y-3">
           {orders.map((item) => (
             <SellerCard key={item.id}>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div>
                   <p className="font-medium">{item.product.name}</p>
                   <p className="text-xs text-gray-500">
@@ -133,26 +139,42 @@ export default function SellerPackagingPage() {
                     </p>
                   )}
                 </div>
+                <div className="flex items-center gap-2 flex-wrap">
                 {item.labelDownloaded && item.awbCode ? (
-                  <button
-                    type="button"
+                  <SellerHintButton
+                    hint="PDF print karo, dotted line se kaato, box ke UPAR chipkao. Barcode pe tape mat lagana."
                     disabled={busyId === item.id}
                     onClick={() => downloadLabel(item.id)}
-                    className="flex items-center gap-1 text-green-600 text-sm font-medium"
+                    className="flex items-center gap-1 text-green-600 text-sm font-medium disabled:opacity-60"
                   >
-                    <CheckCircle size={16} /> Downloaded
-                  </button>
+                    <CheckCircle size={16} /> Print label again
+                  </SellerHintButton>
                 ) : (
-                  <button
-                    type="button"
+                  <SellerHintButton
+                    hint="PDF print karo, dotted line se kaato, box ke UPAR chipkao. Barcode pe tape mat lagana."
                     disabled={busyId === item.id}
                     onClick={() => downloadLabel(item.id)}
                     className="bg-[#5c59e8] text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 disabled:opacity-60"
                   >
                     <Barcode size={16} />
-                    {busyId === item.id ? "Generating…" : "Download Label"}
-                  </button>
+                    {busyId === item.id ? "Generating…" : "Print label (bahar)"}
+                  </SellerHintButton>
                 )}
+                <SellerHintButton
+                  tooltipAlign="right"
+                  hint="Invoice print karke box ke ANDAR rakho. Bahar mat chipkao — woh customer ke liye bill hai."
+                  className="border border-gray-200 text-gray-700 px-3 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1 hover:border-[#5c59e8] hover:bg-violet-50"
+                  onClick={async () => {
+                    try {
+                      await openSellerPdf(`/api/seller/invoices/${item.id}`);
+                    } catch (e) {
+                      notify.error(e instanceof Error ? e.message : "Could not open invoice");
+                    }
+                  }}
+                >
+                  <FileText size={14} /> Print invoice (andar)
+                </SellerHintButton>
+                </div>
               </div>
             </SellerCard>
           ))}

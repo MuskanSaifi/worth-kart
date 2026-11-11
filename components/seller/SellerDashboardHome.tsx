@@ -3,6 +3,7 @@ import Image from "next/image";
 import { Package, Download, Ban, AlertTriangle, TrendingUp, TrendingDown } from "lucide-react";
 import { SalesChart } from "./SalesChart";
 import { formatPrice } from "@/lib/utils";
+import { SellerLearnButton } from "./SellerLearnButton";
 
 export interface DashboardStats {
   todo: {
@@ -48,25 +49,29 @@ export function SellerDashboardHome({ stats }: { stats: DashboardStats }) {
             Here&apos;s what&apos;s happening with {stats.businessName} today
           </p>
         </div>
-        <div className="rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white px-4 py-3 text-sm shadow-sm">
-          <p className="font-semibold">WorthKart Seller App</p>
-          <p className="text-white/85 text-xs mt-0.5">
-            Orders · stock · prices on mobile — open the app → Account → Seller Hub
-          </p>
+        <div className="flex flex-col sm:items-end gap-2">
+          <SellerLearnButton />
+          <div className="rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white px-4 py-3 text-sm shadow-sm">
+            <p className="font-semibold">WorthKart Seller App</p>
+            <p className="text-white/85 text-xs mt-0.5">
+              Orders · stock · prices on mobile — open the app → Account → Seller Hub
+            </p>
+          </div>
         </div>
       </div>
 
       {/* Quick actions */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {[
-          { href: "/seller/orders?status=pending", label: "Process orders" },
-          { href: "/seller/inventory", label: "Update stock" },
-          { href: "/seller/pricing", label: "Edit prices" },
-          { href: "/seller/products/new", label: "Add product" },
+          { href: "/seller/orders?status=pending", label: "Process orders", tour: "process-orders" },
+          { href: "/seller/inventory", label: "Update stock", tour: "update-stock" },
+          { href: "/seller/pricing", label: "Edit prices", tour: "edit-prices" },
+          { href: "/seller/products/new", label: "Add product", tour: "add-product" },
         ].map((a) => (
           <Link
             key={a.href}
             href={a.href}
+            data-tour={a.tour}
             className="text-center text-xs font-semibold bg-white border border-gray-200 rounded-lg py-2.5 hover:border-primary hover:text-primary transition-colors"
           >
             {a.label}
@@ -75,7 +80,7 @@ export function SellerDashboardHome({ stats }: { stats: DashboardStats }) {
       </div>
 
       {/* To Do List */}
-      <div>
+      <div data-tour="todos">
         <h2 className="text-sm font-semibold text-gray-700 mb-3">To Do List</h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {todoCards.map((card) => (
@@ -133,7 +138,7 @@ export function SellerDashboardHome({ stats }: { stats: DashboardStats }) {
         {/* Right column */}
         <div className="space-y-5">
           {/* Account Setup */}
-          <div className="bg-white rounded-xl border border-gray-200 p-5">
+          <div className="bg-white rounded-xl border border-gray-200 p-5" data-tour="setup">
             <h2 className="text-sm font-semibold text-gray-700 mb-3">Complete your account setup</h2>
             <div className="mb-3">
               <div className="flex justify-between text-xs text-gray-500 mb-1">

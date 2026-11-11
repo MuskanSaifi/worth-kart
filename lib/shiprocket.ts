@@ -429,6 +429,29 @@ async function createLiveShipment(input: CreateShipmentInput): Promise<ShipmentR
   };
 }
 
+/** Live courier PDF sticker from Shiprocket, if the shipment already has an AWB. */
+export async function fetchShiprocketLabelUrl(shipmentId: string): Promise<string | null> {
+  if (!shipmentId || shipmentId.startsWith("MOCK-")) return null;
+  if (getShiprocketMode() !== "live") return null;
+  try {
+    const { ok, data } = await shiprocketRequest<{
+      label_created?: number;
+      label_url?: string;
+      no_label_generated?: number;
+    }>("/courier/generate/label", {
+      method: "POST",
+      body: JSON.stringify({
+        shipment_id: [Number(shipmentId) || shipmentId],
+      }),
+    });
+    if (!ok || !data.label_url) return null;
+    return data.label_url;
+  } catch (e) {
+    console.warn("[shiprocket] generate label", e);
+    return null;
+  }
+}
+
 /** Create shipment + AWB (mock by default; live when SHIPROCKET_MODE=live). */
 export async function createShipmentForOrderItem(
   input: CreateShipmentInput

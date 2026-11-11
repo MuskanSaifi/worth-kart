@@ -10,12 +10,13 @@ export async function GET(req: NextRequest) {
     const tree = searchParams.get("tree") === "true";
 
     if (search) {
+      const leavesOnly = searchParams.get("leaves") === "true";
       const all = await prisma.category.findMany({
         where: { isActive: true },
         include: { _count: { select: { children: true } } },
         orderBy: { name: "asc" },
       });
-      const results = searchCategories(all, search);
+      const results = searchCategories(all, search).filter((r) => (leavesOnly ? r.isLeaf : true));
       return NextResponse.json({ results });
     }
 

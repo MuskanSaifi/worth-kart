@@ -167,9 +167,17 @@ export async function PATCH(req: NextRequest) {
         data: { labelDownloaded: true },
       });
 
+      const localLabelPath = `/api/seller/labels/${orderItemId}`;
+      const labelUrl =
+        shipment.labelUrl &&
+        shipment.labelUrl.startsWith("http") &&
+        !shipment.labelUrl.includes("/api/seller/labels/")
+          ? shipment.labelUrl
+          : localLabelPath;
+
       return NextResponse.json({
         success: true,
-        labelUrl: shipment.labelUrl || `/api/seller/labels/${orderItemId}`,
+        labelUrl,
         awbCode: shipment.awbCode,
         courierName: shipment.courierName,
         shiprocketShipmentId: shipment.shiprocketShipmentId,

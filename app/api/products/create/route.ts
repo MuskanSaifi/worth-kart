@@ -1,12 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auth, requireRole } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
+import { requireAppSeller } from "@/lib/app-auth";
 import { productSchema } from "@/lib/validations";
 import { slugify } from "@/lib/utils";
+import { matchProductToCategory } from "@/lib/category-product-match";
+
+async function resolveSellerUser(req: NextRequest) {
+  const authHeader = req.headers.get("authorization") || "";
+  if (authHeader.startsWith("Bearer ")) {
+    const user = await requireAppSeller(req);
+    return { id: user.id, role: user.role };
+  }
+  const session = await requireRole("SELLER", "ADMIN");
+  return { id: session.user.id, role: session.user.role };
+}
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await requireRole("SELLER", "ADMIN");
+    const user = await resolveSellerUser(req);
     const body = await req.json();
     const parsed = productSchema.safeParse(body);
     if (!parsed.success) {
@@ -17,7 +29,7 @@ export async function POST(req: NextRequest) {
     }
 
     const seller = await prisma.sellerProfile.findUnique({
-      where: { userId: session.user.id },
+      where: { userId: user.id },
     });
     if (!seller || seller.status !== "APPROVED") {
       return NextResponse.json(
@@ -38,6 +50,36 @@ export async function POST(req: NextRequest) {
     if (category._count.children > 0) {
       return NextResponse.json(
         { error: "Please select the final subcategory (leaf category) for your product" },
+        { status: 400 }
+      );
+    }
+
+    const all = await prisma.category.findMany({
+      where: { isActive: true },
+      include: { _count: { select: { children: true } } },
+    });
+    const match = matchProductToCategory({
+      productName: data.name,
+      description: data.description,
+      brand: data.brand,
+      tags: data.tags,
+      categoryId: category.id,
+      categoryName: category.name,
+      categoryKeywords: category.keywords,
+      all,
+    });
+    if (!match.ok) {
+      return NextResponse.json(
+        {
+          error: match.error,
+          code: "CATEGORY_MISMATCH",
+          suggestions: match.suggestions.map((s) => ({
+            id: s.id,
+            name: s.name,
+            breadcrumb: s.breadcrumb,
+            breadcrumbText: s.breadcrumbText,
+          })),
+        },
         { status: 400 }
       );
     }
@@ -77,6 +119,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ product }, { status: 201 });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Failed";
-    return NextResponse.json({ error: msg }, { status: msg === "Forbidden" ? 403 : 500 });
+    return NextResponse.json({ error: msg }, { status: msg === "Forbidden" || msg === "Unauthorized" ? 403 : 500 });
   }
 }

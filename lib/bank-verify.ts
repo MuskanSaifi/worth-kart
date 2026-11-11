@@ -166,23 +166,53 @@ export async function verifyBankAccount(params: {
   };
 }
 
-/** Fuzzy name match (0–100) for holder name vs business name */
+const NAME_NOISE = new Set([
+  "PVT",
+  "LTD",
+  "LIMITED",
+  "PRIVATE",
+  "LLP",
+  "OPC",
+  "LLC",
+  "THE",
+  "AND",
+  "OF",
+  "MR",
+  "MRS",
+  "MS",
+  "SMT",
+  "SHRI",
+  "SHREE",
+]);
+
+function nameTokens(s: string): string[] {
+  return s
+    .toUpperCase()
+    .replace(/[^A-Z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !NAME_NOISE.has(w));
+}
+
+/** Fuzzy name match (0–100) — person or business names, ignoring Mr/Pvt Ltd. */
 export function nameMatchScore(a: string, b: string): number {
-  const norm = (s: string) =>
-    s
-      .toUpperCase()
-      .replace(/[^A-Z0-9\s]/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
+  const x = nameTokens(a);
+  const y = nameTokens(b);
+  if (!x.length || !y.length) return 0;
+  const xs = x.join(" ");
+  const ys = y.join(" ");
+  if (xs === ys) return 100;
+  if (xs.includes(ys) || ys.includes(xs)) return 90;
 
-  const x = norm(a);
-  const y = norm(b);
-  if (!x || !y) return 0;
-  if (x === y) return 100;
-  if (x.includes(y) || y.includes(x)) return 85;
+  const xSet = new Set(x);
+  const overlap = y.filter((w) => xSet.has(w)).length;
+  if (overlap === 0) return 0;
+  return Math.round((overlap / Math.max(x.length, y.length)) * 100);
+}
 
-  const xWords = new Set(x.split(" "));
-  const yWords = y.split(" ").filter((w) => xWords.has(w));
-  if (yWords.length === 0) return 0;
-  return Math.round((yWords.length / Math.max(x.split(" ").length, y.split(" ").length)) * 100);
+/** Highest score of bank holder name vs any known seller identity. */
+export function bestNameMatchScore(holderAtBank: string, candidates: Array<string | null | undefined>): number {
+  return candidates.reduce((best, name) => {
+    if (!name?.trim()) return best;
+    return Math.max(best, nameMatchScore(holderAtBank, name));
+  }, 0);
 }

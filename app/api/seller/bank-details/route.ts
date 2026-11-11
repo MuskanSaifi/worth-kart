@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSellerProfile } from "@/lib/seller";
 import { sellerBankDetailsSchema } from "@/lib/validations";
-import { verifyBankAccount, nameMatchScore } from "@/lib/bank-verify";
+import { verifyBankAccount, bestNameMatchScore } from "@/lib/bank-verify";
 
 const MIN_NAME_MATCH = 60;
 
@@ -39,15 +39,22 @@ export async function PATCH(req: NextRequest) {
     }
 
     const holderAtBank = verification.accountHolderName || accountHolderName;
-    const compareName = seller.gstLegalName || seller.businessName;
+    // Proprietor shops often have a trade name (Glow Beauty Store) but the
+    // bank account is in the person's name (Nazim Saifi). Match the name
+    // printed on the bank account — not the store display name.
     const matchScore =
       verification.nameMatchScore ??
-      nameMatchScore(holderAtBank, compareName);
+      bestNameMatchScore(holderAtBank, [
+        accountHolderName,
+        seller.user?.name,
+        seller.gstLegalName,
+        seller.businessName,
+      ]);
 
     if (matchScore < MIN_NAME_MATCH) {
       return NextResponse.json(
         {
-          error: `Account holder name "${holderAtBank}" does not match your business name "${compareName}". Use the same name as on your bank account.`,
+          error: `Name at bank "${holderAtBank}" does not match the holder name you entered. Type the name exactly as on your cheque / passbook (personal name is OK for proprietors).`,
           nameAtBank: holderAtBank,
           nameMatchScore: matchScore,
         },

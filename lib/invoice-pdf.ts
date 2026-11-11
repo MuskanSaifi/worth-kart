@@ -202,7 +202,11 @@ function drawInvoicePage(
   drawText(ctx, "For queries contact support@worthkart.in", { size: 7 });
 }
 
-export async function buildOrderInvoicePdf(orderId: string, userId?: string) {
+export async function buildOrderInvoicePdf(
+  orderId: string,
+  userId?: string,
+  sellerId?: string
+) {
   const order = await prisma.order.findFirst({
     where: userId ? { id: orderId, userId } : { id: orderId },
     include: {
@@ -220,10 +224,17 @@ export async function buildOrderInvoicePdf(orderId: string, userId?: string) {
   if (!order) return null;
 
   let invoices = order.taxInvoices;
-  if (invoices.length === 0 && ["SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED"].includes(order.status)) {
+  const canIssue = ["CONFIRMED", "PACKED", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED"].includes(
+    order.status
+  );
+  if (invoices.length === 0 && canIssue) {
     invoices = await ensureTaxInvoicesForOrder(order.id);
   }
   if (invoices.length === 0) return null;
+
+  if (sellerId) {
+    invoices = invoices.filter((i) => i.sellerId === sellerId);
+  }
 
   const sellerIds = [...new Set(invoices.map((i) => i.sellerId))];
   const sellers = await prisma.sellerProfile.findMany({

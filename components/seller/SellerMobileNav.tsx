@@ -6,11 +6,11 @@ import { Home, Package, Boxes, Upload, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const tabs = [
-  { href: "/seller", label: "Home", icon: Home, exact: true },
-  { href: "/seller/orders", label: "Orders", icon: Package },
-  { href: "/seller/inventory", label: "Stock", icon: Boxes },
-  { href: "/seller/catalog", label: "Catalog", icon: Upload },
-  { href: "/seller/payments", label: "Pay", icon: Wallet },
+  { href: "/seller", label: "Home", icon: Home, exact: true, tour: "home" },
+  { href: "/seller/orders", label: "Orders", icon: Package, tour: "orders" },
+  { href: "/seller/inventory", label: "Stock", icon: Boxes, tour: "inventory" },
+  { href: "/seller/catalog", label: "Catalog", icon: Upload, tour: "catalog" },
+  { href: "/seller/payments", label: "Pay", icon: Wallet, tour: "payments" },
 ];
 
 export function SellerMobileNav() {
@@ -27,6 +27,7 @@ export function SellerMobileNav() {
             <Link
               key={tab.href}
               href={tab.href}
+              data-tour={tab.tour}
               className={cn(
                 "flex flex-col items-center gap-0.5 py-2 text-[10px] font-semibold",
                 active ? "text-primary" : "text-gray-500"

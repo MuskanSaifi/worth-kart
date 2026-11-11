@@ -25,20 +25,22 @@ import { signOut } from "next-auth/react";
 import { Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
+import { GraduationCap } from "lucide-react";
+import { startSellerLearningTour } from "@/components/seller/SellerLearningTour";
 
 const navItems = [
-  { label: "Home", href: "/seller", icon: Home },
-  { label: "Orders", href: "/seller/orders", icon: Package },
-  { label: "Returns", href: "/seller/returns", icon: RotateCcw },
-  { label: "Pricing", href: "/seller/pricing", icon: Tag },
-  { label: "Barcoded Packaging", href: "/seller/packaging", icon: Barcode },
-  { label: "Claims", href: "/seller/claims", icon: AlertCircle },
-  { label: "Inventory", href: "/seller/inventory", icon: Boxes },
-  { label: "Catalog Uploads", href: "/seller/catalog", icon: Upload },
-  { label: "Quality", href: "/seller/quality", icon: Star },
-  { label: "Payments", href: "/seller/payments", icon: Wallet },
-  { label: "Warehouse", href: "/seller/warehouse", icon: Warehouse },
-  { label: "Services", href: "/seller/services", icon: Wrench },
+  { label: "Home", href: "/seller", icon: Home, tour: "home" },
+  { label: "Orders", href: "/seller/orders", icon: Package, tour: "orders" },
+  { label: "Returns", href: "/seller/returns", icon: RotateCcw, tour: "returns" },
+  { label: "Pricing", href: "/seller/pricing", icon: Tag, tour: "pricing" },
+  { label: "Barcoded Packaging", href: "/seller/packaging", icon: Barcode, tour: "packaging" },
+  { label: "Claims", href: "/seller/claims", icon: AlertCircle, tour: "claims" },
+  { label: "Inventory", href: "/seller/inventory", icon: Boxes, tour: "inventory" },
+  { label: "Catalog Uploads", href: "/seller/catalog", icon: Upload, tour: "catalog" },
+  { label: "Quality", href: "/seller/quality", icon: Star, tour: "quality" },
+  { label: "Payments", href: "/seller/payments", icon: Wallet, tour: "payments" },
+  { label: "Warehouse", href: "/seller/warehouse", icon: Warehouse, tour: "warehouse" },
+  { label: "Services", href: "/seller/services", icon: Wrench, tour: "services" },
 ];
 
 interface SellerSidebarProps {
@@ -98,6 +100,7 @@ export function SellerSidebar({ businessName, noticeCount = 0 }: SellerSidebarPr
       <div className="px-3 py-3 space-y-1 border-b border-white/10">
         <Link
           href="/seller/notices"
+          data-tour="notices"
           className="flex items-center justify-between px-3 py-2 rounded-lg text-sm hover:bg-white/5 transition-colors"
         >
           <span className="flex items-center gap-2"><Bell size={16} /> Notices</span>
@@ -107,7 +110,11 @@ export function SellerSidebar({ businessName, noticeCount = 0 }: SellerSidebarPr
             </span>
           )}
         </Link>
-        <Link href="/seller/support" className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-white/5 transition-colors">
+        <Link
+          href="/seller/support"
+          data-tour="support"
+          className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-white/5 transition-colors"
+        >
           <Headphones size={16} /> Support
         </Link>
       </div>
@@ -119,6 +126,7 @@ export function SellerSidebar({ businessName, noticeCount = 0 }: SellerSidebarPr
           <Link
             key={item.href}
             href={item.href}
+            data-tour={item.tour}
             className={cn(
               "flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm transition-colors relative",
               isActive(item.href)
@@ -133,6 +141,14 @@ export function SellerSidebar({ businessName, noticeCount = 0 }: SellerSidebarPr
             <span className="leading-tight">{item.label}</span>
           </Link>
         ))}
+        <button
+          type="button"
+          onClick={startSellerLearningTour}
+          className="mt-3 w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-violet-200 hover:bg-white/5 hover:text-white"
+        >
+          <GraduationCap size={17} />
+          Learn dashboard
+        </button>
       </nav>
     </aside>
   );

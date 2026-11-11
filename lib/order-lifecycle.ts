@@ -93,7 +93,7 @@ export async function transitionOrderStatus(opts: TransitionOpts) {
     }).catch((e) => console.warn("[transitionOrderStatus] notify", e));
   }
 
-  if (opts.status === "SHIPPED") {
+  if (opts.status === "PACKED" || opts.status === "SHIPPED") {
     void ensureTaxInvoicesForOrder(opts.orderId).catch((e) =>
       console.warn("[transitionOrderStatus] tax invoice", e)
     );

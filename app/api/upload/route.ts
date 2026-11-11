@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { requireAppUser } from "@/lib/app-auth";
 import {
   uploadImageToCloudinary,
   resolveCloudinaryFolder,
@@ -26,8 +27,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Cloudinary not configured" }, { status: 503 });
     }
 
-    const session = await auth();
-    if (!session?.user) {
+    let role: string | null = null;
+    const authHeader = req.headers.get("authorization") || "";
+    if (authHeader.startsWith("Bearer ")) {
+      try {
+        const user = await requireAppUser(req);
+        role = user.role;
+      } catch {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+    } else {
+      const session = await auth();
+      role = session?.user?.role ?? null;
+    }
+    if (!role) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -40,7 +53,7 @@ export async function POST(req: NextRequest) {
     }
 
     const allowedRoles = FOLDER_ROLES[folderKey as CloudinaryFolderKey];
-    if (!allowedRoles.includes(session.user.role)) {
+    if (!allowedRoles.includes(role)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

@@ -176,6 +176,9 @@ export function AddSingleCatalogWizard() {
   ]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [suggestions, setSuggestions] = useState<
+    Array<{ id: string; name: string; breadcrumb: string[]; breadcrumbText: string }>
+  >([]);
 
   const activeProduct = products[0];
 
@@ -251,6 +254,8 @@ export function AddSingleCatalogWizard() {
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Failed to save product");
+        setSuggestions(Array.isArray(data.suggestions) ? data.suggestions : []);
+        if (data.code === "CATEGORY_MISMATCH") setStep(1);
         setLoading(false);
         return;
       }
@@ -306,6 +311,33 @@ export function AddSingleCatalogWizard() {
 
       {step === 1 ? (
         <>
+          {error && (
+            <div className="mb-4 rounded-lg bg-red-50 text-red-700 text-sm p-3 space-y-2">
+              <p>{error}</p>
+              {suggestions.length > 0 && (
+                <div>
+                  <p className="font-medium text-gray-800 mb-1">Suggested categories</p>
+                  <div className="flex flex-wrap gap-2">
+                    {suggestions.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          setCategoryId(s.id);
+                          setBreadcrumb(s.breadcrumb);
+                          setError("");
+                          setSuggestions([]);
+                        }}
+                        className="px-3 py-1.5 rounded-full bg-white border border-[#5c59e8] text-[#5c59e8] text-xs font-semibold hover:bg-[#5c59e8]/5"
+                      >
+                        {s.breadcrumbText}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           <CategoryPicker
             selectedId={categoryId}
             onSelect={(id, crumbs) => {
@@ -314,6 +346,20 @@ export function AddSingleCatalogWizard() {
             }}
             onContinue={continueFromCategory}
           />
+          {categoryId && breadcrumb.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-purple-50 border border-purple-100 px-4 py-3">
+              <p className="text-sm text-gray-800">
+                Selected: <span className="font-semibold">{breadcrumb.join(" / ")}</span>
+              </p>
+              <button
+                type="button"
+                onClick={continueFromCategory}
+                className="px-4 py-2 rounded-lg bg-[#5c59e8] text-white text-sm font-semibold"
+              >
+                Continue
+              </button>
+            </div>
+          )}
           <div className="mt-4 flex justify-between">
             <Link href="/seller/catalog" className="text-sm text-[#5c59e8] font-medium hover:underline">
               Discard Catalog

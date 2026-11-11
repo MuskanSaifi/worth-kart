@@ -47,7 +47,7 @@ export function BankDetailsForm({
     bankAccount: "",
     confirmBankAccount: "",
     bankIfsc: initialIfsc || "",
-    accountHolderName: initialHolderName || businessName || "",
+    accountHolderName: initialHolderName || "",
   });
 
   const lookupIfsc = useCallback(async (code: string) => {
@@ -125,7 +125,7 @@ export function BankDetailsForm({
               setForm((f) => ({
                 ...f,
                 bankIfsc: saved.ifsc,
-                accountHolderName: saved.holderName || businessName || "",
+                accountHolderName: saved.holderName || "",
               }));
             }}
             className="text-xs text-[#5c59e8] font-semibold flex items-center gap-1 hover:underline"
@@ -157,7 +157,7 @@ export function BankDetailsForm({
       ) : (
         <form onSubmit={submit} className="mt-3 space-y-3">
           <p className="text-xs text-blue-700 bg-blue-50 border border-blue-200 rounded-lg p-2">
-            Account number + IFSC are checked against the IFSC directory. Name must match your business/GST name.
+            Account number + IFSC are verified. Holder name should match your bank account (passbook / cheque) — personal name is OK even if the shop name is different.
           </p>
 
           <div>
@@ -168,7 +168,7 @@ export function BankDetailsForm({
               value={form.accountHolderName}
               onChange={(e) => setForm({ ...form, accountHolderName: e.target.value })}
               required
-              placeholder={businessName || "Name on bank account"}
+              placeholder="Name on cheque / passbook"
               className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#5c59e8]/30"
             />
           </div>

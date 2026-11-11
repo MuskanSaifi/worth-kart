@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSellerProfile } from "@/lib/seller";
+import { buildShippingLabelPdf } from "@/lib/shipping-label-pdf";
+import { fetchShiprocketLabelUrl } from "@/lib/shiprocket";
 
 export async function GET(
   req: NextRequest,
@@ -29,46 +31,58 @@ export async function GET(
       );
     }
 
-    // Live Shiprocket label URL stored — redirect if external
     if (item.labelUrl && item.labelUrl.startsWith("http") && !item.labelUrl.includes("/api/seller/labels/")) {
       return NextResponse.redirect(item.labelUrl);
     }
 
-    const addr = item.order.address;
-    const lines = [
-      "WORTHKART SHIPPING LABEL",
-      "========================",
-      "",
-      `AWB: ${item.awbCode}`,
-      `Courier: ${item.courierName || "—"}`,
-      `Order: ${item.order.orderNumber}`,
-      "",
-      "SHIP TO:",
-      addr.name,
-      addr.line1,
-      addr.line2 || "",
-      `${addr.city}, ${addr.state} - ${addr.pincode}`,
-      `Phone: ${addr.phone}`,
-      "",
-      "PRODUCT:",
-      `${item.product.name} × ${item.quantity}`,
-      "",
-      `Generated: ${new Date().toISOString()}`,
-      item.shiprocketShipmentId?.startsWith("MOCK-")
-        ? "(Mock label — Shiprocket live not configured)"
-        : "",
-    ]
-      .filter((l) => l !== undefined)
-      .join("\n");
+    const liveLabel = item.shiprocketShipmentId
+      ? await fetchShiprocketLabelUrl(item.shiprocketShipmentId)
+      : null;
+    if (liveLabel) {
+      return NextResponse.redirect(liveLabel);
+    }
 
-    return new NextResponse(lines, {
+    const addr = item.order.address;
+    const label = await buildShippingLabelPdf({
+      awbCode: item.awbCode,
+      courierName: item.courierName || "Courier",
+      orderNumber: item.order.orderNumber,
+      paymentMethod: item.order.paymentMethod,
+      paymentStatus: item.order.paymentStatus,
+      productName: item.product.name,
+      quantity: item.quantity,
+      shipTo: {
+        name: addr.name,
+        phone: addr.phone,
+        line1: addr.line1,
+        line2: addr.line2,
+        city: addr.city,
+        state: addr.state,
+        pincode: addr.pincode,
+      },
+      shipFrom: {
+        name: seller.businessName,
+        address: seller.pickupAddress,
+        city: seller.city,
+        state: seller.state,
+        pincode: seller.pincode,
+        phone: seller.user.phone,
+      },
+      mock: !!item.shiprocketShipmentId?.startsWith("MOCK-"),
+    });
+
+    return new NextResponse(new Uint8Array(label.bytes), {
       status: 200,
       headers: {
-        "Content-Type": "text/plain; charset=utf-8",
-        "Content-Disposition": `attachment; filename="label-${item.awbCode}.txt"`,
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `inline; filename="${label.filename}"`,
+        "Cache-Control": "no-store",
       },
     });
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Failed to generate label";
+    console.error("[seller/labels]", e);
+    const status = msg === "Unauthorized" || msg === "Forbidden" ? 401 : 500;
+    return NextResponse.json({ error: msg }, { status });
   }
 }

@@ -173,6 +173,16 @@ export function CategoryPicker({ onSelect, onContinue, selectedId }: CategoryPic
             </button>
           </div>
         )}
+        <p className="text-xs text-gray-500 mt-2">
+          Search the final subcategory (example: Sarees, Earbuds, Mixer Grinders).{" "}
+          <button
+            type="button"
+            onClick={() => setShowRequest(true)}
+            className="text-[#5c59e8] font-semibold hover:underline"
+          >
+            Can&apos;t find it? Request a new category
+          </button>
+        </p>
       </div>
 
       <div className="flex min-h-[320px]">
@@ -253,7 +263,10 @@ export function CategoryPicker({ onSelect, onContinue, selectedId }: CategoryPic
 
       {showRequest && (
         <div className="border-t border-gray-200 p-4 bg-gray-50">
-          <h3 className="font-semibold text-sm mb-3">Request New Category</h3>
+          <h3 className="font-semibold text-sm mb-1">Request New Category</h3>
+          <p className="text-xs text-gray-500 mb-3">
+            Admin usually adds approved categories within 24–48 hours. You will be able to list after that.
+          </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <input
               value={requestForm.name}
