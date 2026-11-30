@@ -103,7 +103,9 @@ export async function POST(req: NextRequest) {
         brand: data.brand,
         tags: data.tags || null,
         catalogFileId: `WK${Date.now().toString(36).toUpperCase()}`,
-        qcStatus: "QC_PASS",
+        qcStatus: "QC_IN_PROGRESS",
+        isActive: false,
+        qcNote: null,
         images: {
           create: data.images.map((img, i) => ({
             url: img.url,

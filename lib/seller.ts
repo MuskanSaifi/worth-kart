@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 import { requireAppSeller } from "@/lib/app-auth";
@@ -27,7 +28,12 @@ export async function getSellerProfile(req?: Request) {
     where: { userId },
     include: { user: { select: { name: true, email: true, phone: true } } },
   });
-  if (!seller) throw new Error("Seller profile not found");
+  if (!seller) {
+    // API callers pass `req` — keep a thrown error. Website hub pages redirect.
+    if (req) throw new Error("Seller profile not found");
+    if (session.user.role === "ADMIN") redirect("/admin");
+    redirect("/seller/register");
+  }
   return { session, seller };
 }
 

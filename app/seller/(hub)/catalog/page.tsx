@@ -15,18 +15,43 @@ interface CatalogProduct {
   slug: string;
   catalogFileId: string | null;
   qcStatus: string;
+  qcNote: string | null;
   createdAt: string;
   images: { url: string }[];
   category: { name: string };
 }
 
 const QC_TABS = [
-  { key: "all", label: "All" },
-  { key: "ACTION_REQUIRED", label: "Action Required" },
-  { key: "QC_IN_PROGRESS", label: "QC in Progress" },
-  { key: "QC_ERROR", label: "QC Error" },
-  { key: "QC_PASS", label: "QC Pass" },
-  { key: "DRAFT", label: "Draft" },
+  {
+    key: "all",
+    label: "All",
+    hint: "Saare catalog uploads — har QC status yahan dikhega.",
+  },
+  {
+    key: "ACTION_REQUIRED",
+    label: "Action Required",
+    hint: "Aapko kuch theek karna hai: photo, category, price ya details. Fix karo tabhi listing aage badhegi.",
+  },
+  {
+    key: "QC_IN_PROGRESS",
+    label: "QC in Progress",
+    hint: "WorthKart listing check kar raha hai (photo, category, details). Wait karo — pass/fail yahin update hoga.",
+  },
+  {
+    key: "QC_ERROR",
+    label: "QC Error",
+    hint: "Quality check fail. Photo blur/watermark, galat category ya missing info. Fix karke dubara save karo.",
+  },
+  {
+    key: "QC_PASS",
+    label: "QC Pass",
+    hint: "Listing approve ho gayi. Buyer ko dikh sakti hai (seller APPROVED + product Live ho).",
+  },
+  {
+    key: "DRAFT",
+    label: "Draft",
+    hint: "Save ho gaya lekin QC ke liye submit nahi hua. Complete karke upload finish karo.",
+  },
 ];
 
 const qcColors: Record<string, string> = {
@@ -120,16 +145,31 @@ function CatalogContent() {
           <span className="pb-3 text-sm text-gray-400">Bulk Uploads (Soon)</span>
         </div>
         <div className="flex gap-1 py-3 overflow-x-auto">
-          {QC_TABS.map((t) => (
-            <Link
-              key={t.key}
-              href={t.key === "all" ? "/seller/catalog" : `/seller/catalog?status=${t.key}`}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap ${
-                tab === t.key ? "bg-[#5c59e8] text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-              }`}
-            >
-              {t.label}
-            </Link>
+          {QC_TABS.map((t, i) => (
+            <span key={t.key} className="relative inline-flex group/qc">
+              <Link
+                href={t.key === "all" ? "/seller/catalog" : `/seller/catalog?status=${t.key}`}
+                title={t.hint}
+                className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap ${
+                  tab === t.key ? "bg-[#5c59e8] text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                }`}
+              >
+                {t.label}
+              </Link>
+              <span
+                role="tooltip"
+                className={`pointer-events-none absolute z-40 bottom-full mb-2 hidden w-56 rounded-lg bg-[#1a1a2e] px-3 py-2 text-[11px] font-medium leading-snug text-white shadow-lg group-hover/qc:block ${
+                  i >= QC_TABS.length - 2 ? "right-0" : "left-0"
+                }`}
+              >
+                {t.hint}
+                <span
+                  className={`absolute top-full border-4 border-transparent border-t-[#1a1a2e] ${
+                    i >= QC_TABS.length - 2 ? "right-4" : "left-4"
+                  }`}
+                />
+              </span>
+            </span>
           ))}
         </div>
       </div>
@@ -174,15 +214,44 @@ function CatalogContent() {
                 </td>
                 <td className="p-3">1</td>
                 <td className="p-3">
-                  <span className={`text-xs font-semibold px-2 py-1 rounded-full ${qcColors[p.qcStatus] || "bg-gray-100"}`}>
-                    {p.qcStatus.replace(/_/g, " ")}
+                  <span className="relative inline-flex group/status">
+                    <span
+                      className={`text-xs font-semibold px-2 py-1 rounded-full cursor-help ${qcColors[p.qcStatus] || "bg-gray-100"}`}
+                    >
+                      {p.qcStatus.replace(/_/g, " ")}
+                    </span>
+                    {QC_TABS.find((t) => t.key === p.qcStatus)?.hint ? (
+                      <span
+                        role="tooltip"
+                        className="pointer-events-none absolute z-40 bottom-full left-0 mb-2 hidden w-56 rounded-lg bg-[#1a1a2e] px-3 py-2 text-[11px] font-medium leading-snug text-white shadow-lg group-hover/status:block"
+                      >
+                        {QC_TABS.find((t) => t.key === p.qcStatus)?.hint}
+                      </span>
+                    ) : null}
                   </span>
                 </td>
                 <td className="p-3">
-                  <div className="flex items-center gap-2">
-                    <Link href={`/products/${p.slug}`} className="text-[#5c59e8] text-xs font-semibold hover:underline">
-                      View
+                  {p.qcNote && (p.qcStatus === "ACTION_REQUIRED" || p.qcStatus === "QC_ERROR") ? (
+                    <p className="text-[11px] text-orange-700 bg-orange-50 rounded px-2 py-1 mb-2 max-w-xs">
+                      Admin: {p.qcNote}
+                    </p>
+                  ) : null}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Link
+                      href={`/seller/products/${p.id}/edit`}
+                      className="text-[#5c59e8] text-xs font-semibold hover:underline"
+                    >
+                      {p.qcStatus === "QC_PASS" ? "Edit" : "Improve / Edit"}
                     </Link>
+                    {p.qcStatus === "QC_PASS" ? (
+                      <Link href={`/products/${p.slug}`} className="text-[#5c59e8] text-xs font-semibold hover:underline">
+                        View live
+                      </Link>
+                    ) : (
+                      <span className="text-[11px] text-gray-400" title="QC pass ke baad store pe dikhega">
+                        Not on store
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => deleteProduct(p.id, p.name)}

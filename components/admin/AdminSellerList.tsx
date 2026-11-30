@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { getAccountSetupSteps, getSetupProgress } from "@/lib/seller";
 import { SellerProductsDropdown } from "@/components/admin/SellerProductsDropdown";
+import { AdminDateRangeFilter, useAdminDateRange } from "@/components/admin/AdminDateRangeFilter";
+import { isInAdminDateRange } from "@/lib/admin-date-range";
 
 type SellerRow = {
   id: string;
@@ -64,10 +66,11 @@ export function AdminSellerList({ sellers }: { sellers: SellerRow[] }) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 5;
+  const dates = useAdminDateRange();
 
   if (sellers.length === 0) {
     return (
-      <div className="bg-card rounded-lg border border-border p-5">
+      <div className="bg-white rounded-2xl border border-slate-200 p-5">
         <h2 className="font-semibold mb-2">Sellers</h2>
         <p className="text-sm text-muted">No sellers registered yet.</p>
       </div>
@@ -76,9 +79,9 @@ export function AdminSellerList({ sellers }: { sellers: SellerRow[] }) {
 
   const normalizedQuery = query.trim().toLowerCase();
   const filteredSellers = useMemo(() => {
-    if (!normalizedQuery) return sellers;
-
     return sellers.filter((s) => {
+      if (!isInAdminDateRange(s.createdAt, dates.range)) return false;
+      if (!normalizedQuery) return true;
       const haystack = [
         s.businessName,
         s.user.email,
@@ -92,7 +95,7 @@ export function AdminSellerList({ sellers }: { sellers: SellerRow[] }) {
 
       return haystack.includes(normalizedQuery);
     });
-  }, [normalizedQuery, sellers]);
+  }, [normalizedQuery, sellers, dates.range]);
 
   const pendingCount = filteredSellers.filter((s) => s.status === "PENDING").length;
   const totalPages = Math.max(1, Math.ceil(filteredSellers.length / pageSize));
@@ -103,14 +106,14 @@ export function AdminSellerList({ sellers }: { sellers: SellerRow[] }) {
 
   useEffect(() => {
     setPage(1);
-  }, [normalizedQuery]);
+  }, [normalizedQuery, dates.range]);
 
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
 
   return (
-    <div className="bg-card rounded-lg border border-border p-5 space-y-4">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.4)] p-5 space-y-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
           <h2 className="font-semibold">
@@ -136,6 +139,8 @@ export function AdminSellerList({ sellers }: { sellers: SellerRow[] }) {
           </p>
         </div>
       </div>
+
+      <AdminDateRangeFilter {...dates} />
 
       <div className="flex items-center justify-between text-xs text-muted">
         <p>

@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus, Pencil, Trash2, Loader2, ExternalLink } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminDateRangeFilter, useAdminDateRange } from "@/components/admin/AdminDateRangeFilter";
+import { isInAdminDateRange } from "@/lib/admin-date-range";
 import { SECTION_LABELS, sitePagePath, type SitePageSection } from "@/lib/site-page-admin";
 import { useConfirm } from "@/components/providers/ConfirmProvider";
 import { notify } from "@/lib/notify";
@@ -24,6 +26,7 @@ export default function AdminSitePagesPage() {
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
   const confirm = useConfirm();
+  const dates = useAdminDateRange();
 
   const load = () => {
     setLoading(true);
@@ -57,7 +60,8 @@ export default function AdminSitePagesPage() {
     load();
   };
 
-  const grouped = pages.reduce<Record<string, PageRow[]>>((acc, page) => {
+  const visiblePages = pages.filter((page) => isInAdminDateRange(page.updatedAt, dates.range));
+  const grouped = visiblePages.reduce<Record<string, PageRow[]>>((acc, page) => {
     const key = page.section;
     if (!acc[key]) acc[key] = [];
     acc[key].push(page);
@@ -69,10 +73,11 @@ export default function AdminSitePagesPage() {
       title="Footer & Info Pages"
       description="Manage Privacy Policy, Terms, FAQ and other footer links with rich content."
     >
-      <div className="flex justify-end">
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <AdminDateRangeFilter {...dates} />
         <Link
           href="/admin/pages/new"
-          className="inline-flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-lg text-sm font-semibold"
+          className="inline-flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-lg text-sm font-semibold shrink-0"
         >
           <Plus size={16} />
           Add Page

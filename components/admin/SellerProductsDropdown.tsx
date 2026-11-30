@@ -117,14 +117,20 @@ export function SellerProductsDropdown({
                     >
                       {p.qcStatus.replace("QC_", "")}
                     </span>
-                    <Link
-                      href={`/products/${p.slug}`}
-                      target="_blank"
-                      className="text-primary hover:underline"
-                      title="View product"
-                    >
-                      <ExternalLink size={14} />
-                    </Link>
+                    {p.qcStatus === "QC_PASS" ? (
+                      <Link
+                        href={`/products/${p.slug}`}
+                        target="_blank"
+                        className="text-primary hover:underline"
+                        title="View live product"
+                      >
+                        <ExternalLink size={14} />
+                      </Link>
+                    ) : (
+                      <Link href="/admin/qc" className="text-[11px] font-semibold text-blue-700 hover:underline">
+                        QC
+                      </Link>
+                    )}
                   </div>
                 </div>
 

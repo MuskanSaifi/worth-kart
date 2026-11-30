@@ -5,6 +5,7 @@ import { Providers } from "@/components/providers/Providers";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { SeoFooterSection } from "@/components/layout/SeoFooterSection";
+import { SiteChrome } from "@/components/layout/SiteChrome";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -59,10 +60,13 @@ export default function RootLayout({
     <html lang="en" className={`${geistSans.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-background">
         <Providers>
-          <Header />
-          <main className="flex-1">{children}</main>
-          <SeoFooterSection />
-          <Footer />
+          <SiteChrome
+            header={<Header />}
+            seoFooter={<SeoFooterSection />}
+            footer={<Footer />}
+          >
+            {children}
+          </SiteChrome>
         </Providers>
       </body>
     </html>

@@ -5,6 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { Plus, Pencil, Trash2, Loader2 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminDateRangeFilter, useAdminDateRange } from "@/components/admin/AdminDateRangeFilter";
+import { isInAdminDateRange } from "@/lib/admin-date-range";
 import { useConfirm } from "@/components/providers/ConfirmProvider";
 import { notify } from "@/lib/notify";
 
@@ -25,6 +27,8 @@ export default function AdminBlogsPage() {
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
   const confirm = useConfirm();
+  const dates = useAdminDateRange();
+  const visibleBlogs = blogs.filter((blog) => isInAdminDateRange(blog.createdAt, dates.range));
 
   const load = () => {
     setLoading(true);
@@ -62,10 +66,11 @@ export default function AdminBlogsPage() {
       title="Manage Blogs"
       description="Create SEO-friendly blogs with hero images and rich content."
     >
-      <div className="flex justify-end">
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <AdminDateRangeFilter {...dates} />
         <Link
           href="/admin/blogs/new"
-          className="inline-flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-lg text-sm font-semibold"
+          className="inline-flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-lg text-sm font-semibold shrink-0"
         >
           <Plus size={16} />
           Create Blog
@@ -81,11 +86,13 @@ export default function AdminBlogsPage() {
           <div className="flex justify-center py-16">
             <Loader2 className="animate-spin text-primary" />
           </div>
-        ) : blogs.length === 0 ? (
-          <div className="text-center py-16 text-muted text-sm">No blogs yet. Create your first blog.</div>
+        ) : visibleBlogs.length === 0 ? (
+          <div className="text-center py-16 text-muted text-sm">
+            {blogs.length === 0 ? "No blogs yet. Create your first blog." : "No blogs in this date range."}
+          </div>
         ) : (
           <div className="divide-y divide-border">
-            {blogs.map((blog) => (
+            {visibleBlogs.map((blog) => (
               <div key={blog.id} className="p-4 flex flex-col md:flex-row md:items-center gap-4">
                 <div className="relative w-full md:w-36 h-24 rounded-xl overflow-hidden bg-gray-100 shrink-0">
                   {blog.heroImage ? (

@@ -3,15 +3,21 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 import { transitionOrderStatus } from "@/lib/order-lifecycle";
 import type { OrderStatus } from "@/lib/order-status";
+import { prismaCreatedAtFilter, resolveAdminDateRange, type AdminDatePreset } from "@/lib/admin-date-range";
 
 export async function GET(req: NextRequest) {
   try {
     await requireRole("ADMIN");
     const status = req.nextUrl.searchParams.get("status");
     const q = req.nextUrl.searchParams.get("q")?.trim();
+    const preset = (req.nextUrl.searchParams.get("preset") || "all") as AdminDatePreset;
+    const from = req.nextUrl.searchParams.get("from") || "";
+    const to = req.nextUrl.searchParams.get("to") || "";
+    const createdAt = prismaCreatedAtFilter(resolveAdminDateRange(preset, from, to));
 
     const where: Record<string, unknown> = {};
     if (status) where.status = status.toUpperCase();
+    if (createdAt) where.createdAt = createdAt;
     if (q) {
       where.OR = [
         { orderNumber: { contains: q } },
@@ -37,6 +43,7 @@ export async function GET(req: NextRequest) {
 
     const counts = await prisma.order.groupBy({
       by: ["status"],
+      where: createdAt ? { createdAt } : undefined,
       _count: { _all: true },
     });
 

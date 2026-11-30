@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminDateRangeFilter, useAdminDateRange } from "@/components/admin/AdminDateRangeFilter";
+import { isInAdminDateRange } from "@/lib/admin-date-range";
 import { formatPrice } from "@/lib/utils";
 import { notify } from "@/lib/notify";
 
@@ -35,6 +37,7 @@ export default function AdminPayoutsPage() {
   const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
+  const dates = useAdminDateRange();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -54,6 +57,22 @@ export default function AdminPayoutsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const filteredItems = (data?.items || []).filter((item) =>
+    isInAdminDateRange(item.availableAt, dates.range)
+  );
+  const filteredBySeller = (data?.bySeller || [])
+    .map((seller) => {
+      const items = filteredItems.filter((item) => item.sellerId === seller.sellerId);
+      if (items.length === 0) return null;
+      return {
+        ...seller,
+        count: items.length,
+        amount: items.reduce((sum, item) => sum + item.netAmount, 0),
+      };
+    })
+    .filter((row): row is SellerRow => !!row);
+  const filteredTotal = filteredItems.reduce((sum, item) => sum + item.netAmount, 0);
 
   async function markPaid(body: Record<string, unknown>, key: string) {
     if (
@@ -90,21 +109,24 @@ export default function AdminPayoutsPage() {
       title="Seller Payouts"
       description="After delivery, seller share waits here. Mark Paid after Wednesday bank transfer."
     >
+      <div className="mb-4">
+        <AdminDateRangeFilter {...dates} />
+      </div>
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-6">
         <div className="rounded-xl border bg-white p-4">
           <p className="text-xs text-muted font-semibold">Pending total</p>
           <p className="text-2xl font-bold mt-1">
-            {formatPrice(data?.totalPending || 0)}
+            {formatPrice(filteredTotal)}
           </p>
         </div>
         <div className="rounded-xl border bg-white p-4">
           <p className="text-xs text-muted font-semibold">Pending lines</p>
-          <p className="text-2xl font-bold mt-1">{data?.pendingCount || 0}</p>
+          <p className="text-2xl font-bold mt-1">{filteredItems.length}</p>
         </div>
         <div className="rounded-xl border bg-white p-4 flex items-end">
           <button
             type="button"
-            disabled={!!busy || !data?.pendingCount}
+            disabled={!!busy || filteredItems.length === 0}
             onClick={() => markPaid({ markAllPending: true }, "all")}
             className="w-full rounded-lg bg-primary text-white text-sm font-semibold py-2.5 disabled:opacity-50"
           >
@@ -117,11 +139,11 @@ export default function AdminPayoutsPage() {
         <h2 className="font-semibold mb-3">By seller</h2>
         {loading ? (
           <p className="text-sm text-muted">Loading…</p>
-        ) : (data?.bySeller || []).length === 0 ? (
+        ) : filteredBySeller.length === 0 ? (
           <p className="text-sm text-muted py-6 text-center">No pending payouts</p>
         ) : (
           <div className="space-y-2">
-            {data!.bySeller.map((s) => (
+            {filteredBySeller.map((s) => (
               <div
                 key={s.sellerId}
                 className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg bg-gray-50"
@@ -155,7 +177,7 @@ export default function AdminPayoutsPage() {
       <div className="rounded-xl border bg-white p-4">
         <h2 className="font-semibold mb-3">Pending settlement lines</h2>
         <div className="space-y-2">
-          {(data?.items || []).map((item) => (
+          {filteredItems.map((item) => (
             <div
               key={item.id}
               className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg border text-sm"
@@ -181,7 +203,7 @@ export default function AdminPayoutsPage() {
               </div>
             </div>
           ))}
-          {!loading && (!data?.items || data.items.length === 0) && (
+          {!loading && filteredItems.length === 0 && (
             <p className="text-center text-muted py-8 text-sm">
               Nothing pending — settlements appear after orders are delivered
             </p>

@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSellerProfile } from "@/lib/seller";
 import { SellerSidebar } from "@/components/seller/SellerSidebar";
@@ -22,8 +23,8 @@ export default async function SellerHubLayout({
         isRead: false,
       },
     });
-  } catch {
-    // middleware handles redirect
+  } catch (error) {
+    unstable_rethrow(error);
   }
 
   return (

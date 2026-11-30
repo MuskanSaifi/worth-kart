@@ -259,7 +259,7 @@ export function AddSingleCatalogWizard() {
         setLoading(false);
         return;
       }
-      router.push("/seller/catalog");
+      router.push("/seller/catalog?status=QC_IN_PROGRESS");
     } catch {
       setError("Failed to save product");
       setLoading(false);

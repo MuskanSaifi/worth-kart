@@ -240,6 +240,8 @@ model Product {
   tags        String?
   viewCount   Int            @default(0)
   qcStatus    QcStatus       @default(QC_IN_PROGRESS)
+  qcNote      String?
+  qcReviewedAt DateTime?
   catalogFileId String?
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt

@@ -30,7 +30,7 @@ export async function assertCheckoutLines(lines: CheckoutLine[]) {
   for (const line of lines) {
     const product = byId.get(line.productId);
     if (!product) throw new CheckoutError("Some products are unavailable");
-    if (!product.isActive || product.seller.status !== "APPROVED") {
+    if (!product.isActive || product.qcStatus !== "QC_PASS" || product.seller.status !== "APPROVED") {
       throw new CheckoutError(`${product.name} is no longer available`);
     }
     if (product.stock < line.quantity) {

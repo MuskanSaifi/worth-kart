@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminDateRangeFilter, useAdminDateRange } from "@/components/admin/AdminDateRangeFilter";
 import { formatPrice } from "@/lib/utils";
 import { notify } from "@/lib/notify";
 
@@ -38,6 +39,7 @@ export default function AdminOrdersPage() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
+  const dates = useAdminDateRange();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -48,6 +50,9 @@ export default function AdminOrdersPage() {
     const params = new URLSearchParams();
     if (status) params.set("status", status);
     if (q.trim()) params.set("q", q.trim());
+    params.set("preset", dates.preset);
+    if (dates.from) params.set("from", dates.from);
+    if (dates.to) params.set("to", dates.to);
     const res = await fetch(`/api/admin/orders?${params}`);
     const data = await res.json();
     if (!res.ok) setError(data.error || "Failed to load");
@@ -56,7 +61,7 @@ export default function AdminOrdersPage() {
       setCounts(data.counts || {});
     }
     setLoading(false);
-  }, [status, q]);
+  }, [status, q, dates.preset, dates.from, dates.to]);
 
   useEffect(() => {
     void load();
@@ -80,6 +85,9 @@ export default function AdminOrdersPage() {
 
   return (
     <AdminShell title="Orders" description="Monitor and update marketplace order statuses.">
+      <div className="mb-4">
+        <AdminDateRangeFilter {...dates} />
+      </div>
       <div className="flex flex-wrap gap-2 mb-4">
         <button
           type="button"
@@ -122,7 +130,7 @@ export default function AdminOrdersPage() {
       ) : (
         <div className="space-y-3">
           {orders.map((o) => (
-            <div key={o.id} className="bg-white border border-border rounded-xl p-4">
+            <div key={o.id} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-[0_8px_24px_-20px_rgba(15,23,42,0.45)]">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-semibold text-sm">{o.orderNumber}</p>
