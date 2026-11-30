@@ -1,16 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
+import type { Prisma, QcStatus } from "@/app/generated/prisma/client";
+
+const QUEUE_STATUSES: QcStatus[] = ["QC_IN_PROGRESS", "ACTION_REQUIRED", "QC_ERROR"];
+const ALL_STATUSES: QcStatus[] = [
+  "DRAFT",
+  "QC_IN_PROGRESS",
+  "QC_ERROR",
+  "QC_PASS",
+  "ACTION_REQUIRED",
+];
 
 export async function GET(req: NextRequest) {
   try {
     await requireRole("ADMIN");
     const status = req.nextUrl.searchParams.get("status") || "queue";
+    const requested = status.toUpperCase() as QcStatus;
 
-    const where =
-      status === "queue"
-        ? { qcStatus: { in: ["QC_IN_PROGRESS", "ACTION_REQUIRED", "QC_ERROR"] as const } }
-        : { qcStatus: status.toUpperCase() as "QC_IN_PROGRESS" };
+    const where: Prisma.ProductWhereInput =
+      status === "queue" || !ALL_STATUSES.includes(requested)
+        ? { qcStatus: { in: QUEUE_STATUSES } }
+        : { qcStatus: requested };
 
     const products = await prisma.product.findMany({
       where,

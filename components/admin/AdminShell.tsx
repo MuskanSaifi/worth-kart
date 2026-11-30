@@ -22,7 +22,14 @@ import {
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 
-const navGroups = [
+type NavItem = {
+  href: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  exact?: boolean;
+};
+
+const navGroups: { label: string; items: NavItem[] }[] = [
   {
     label: "Overview",
     items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true }],
