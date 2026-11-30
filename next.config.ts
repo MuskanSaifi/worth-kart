@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Next 16 production `next build` uses Turbopack. An empty turbopack
-  // block is required so a leftover webpack() config does not fail the build.
+  // Production uses `next build --webpack` (see package.json). Turbopack
+  // panics on Render while compiling app/globals.css (PostCSS worker exits).
   turbopack: {},
   serverExternalPackages: ["@prisma/client", "prisma", "bcryptjs"],
   // Allow LAN IPs to access Next.js dev resources (needed for app checkout on phone)
