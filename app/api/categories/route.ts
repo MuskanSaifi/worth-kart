@@ -62,7 +62,8 @@ export async function GET(req: NextRequest) {
         isLeaf: c._count.children === 0,
       })),
     });
-  } catch {
+  } catch (error) {
+    console.error("[api/categories]", error);
     return NextResponse.json({ error: "Failed to fetch categories" }, { status: 500 });
   }
 }

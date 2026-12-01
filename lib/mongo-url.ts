@@ -121,6 +121,22 @@ function hostsFromMongodbUrl(url: string): string[] {
   return hostSection.split(",").map((part) => part.trim()).filter(Boolean);
 }
 
+export type GeneratedMongoHosts = {
+  hosts: string[];
+  replicaSet?: string;
+  authSource?: string;
+  db?: string;
+};
+
+export function applyGeneratedMongoHosts(envUrl: string, generated: GeneratedMongoHosts): string {
+  if (!envUrl || !generated.hosts?.length) return envUrl;
+  const parsed = new URL(envUrl);
+  return buildUrl(parsed, generated.hosts, {
+    replicaSet: generated.replicaSet,
+    authSource: generated.authSource,
+  });
+}
+
 function buildUrl(
   parsed: URL,
   hosts: string[],

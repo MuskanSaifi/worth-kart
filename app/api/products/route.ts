@@ -255,7 +255,8 @@ export async function GET(req: NextRequest) {
       facets,
       relatedBySubcategory,
     });
-  } catch {
+  } catch (error) {
+    console.error("[api/products]", error);
     return NextResponse.json({ error: "Failed to fetch products" }, { status: 500 });
   }
 }

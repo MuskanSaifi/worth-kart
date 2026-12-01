@@ -1,10 +1,16 @@
 export function getAppBaseUrl(): string {
-  return (
+  const raw = (
     process.env.APP_PUBLIC_URL ||
+    process.env.AUTH_URL ||
     process.env.NEXTAUTH_URL ||
     process.env.NEXT_PUBLIC_APP_URL ||
-    "http://localhost:3000"
+    (process.env.NODE_ENV === "production" ? "https://worthkart.in" : "http://localhost:3000")
   ).replace(/\/$/, "");
+
+  if (process.env.NODE_ENV === "production" && /localhost|127\.0\.0\.1/i.test(raw)) {
+    return "https://worthkart.in";
+  }
+  return raw;
 }
 
 /** Prefer the Host the client actually used (LAN IP), never force localhost for mobile. */
