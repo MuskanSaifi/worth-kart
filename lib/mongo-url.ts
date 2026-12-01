@@ -130,11 +130,20 @@ export type GeneratedMongoHosts = {
 
 export function applyGeneratedMongoHosts(envUrl: string, generated: GeneratedMongoHosts): string {
   if (!envUrl || !generated.hosts?.length) return envUrl;
-  const parsed = new URL(envUrl);
-  return buildUrl(parsed, generated.hosts, {
-    replicaSet: generated.replicaSet,
-    authSource: generated.authSource,
-  });
+  if (!envUrl.startsWith("mongodb+srv://")) return envUrl;
+  try {
+    const parsed = new URL(envUrl);
+    return buildUrl(parsed, generated.hosts, {
+      replicaSet: generated.replicaSet,
+      authSource: generated.authSource,
+    });
+  } catch (error) {
+    console.error(
+      "[mongo-url] could not apply generated hosts:",
+      error instanceof Error ? error.message : error
+    );
+    return envUrl;
+  }
 }
 
 function buildUrl(

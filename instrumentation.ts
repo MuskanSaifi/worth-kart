@@ -1,12 +1,5 @@
 export async function register() {
-  if (process.env.NEXT_RUNTIME !== "nodejs") return;
-
-  const { resolveMongoUrl } = await import("./lib/mongo-url");
-  const current = process.env.DATABASE_URL || "";
-  if (!current) return;
-
-  const rewritten = await resolveMongoUrl(current);
-  if (rewritten) {
-    process.env.DATABASE_URL = rewritten;
-  }
+  // Mongo Atlas hosts are resolved at build time into
+  // lib/mongo-hosts.generated.json. Do not rewrite DATABASE_URL here —
+  // a second rewrite of mongodb://ip,ip,ip throws Invalid URL and 500s the site.
 }
