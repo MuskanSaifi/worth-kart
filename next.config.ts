@@ -5,6 +5,14 @@ const nextConfig: NextConfig = {
   // panics on Render while compiling app/globals.css (PostCSS worker exits).
   turbopack: {},
   serverExternalPackages: ["@prisma/client", "prisma", "bcryptjs"],
+  webpack: (config, { webpack }) => {
+    config.plugins.push(
+      new webpack.NormalModuleReplacementPlugin(/^node:/, (resource: { request: string }) => {
+        resource.request = resource.request.replace(/^node:/, "");
+      })
+    );
+    return config;
+  },
   // Allow LAN IPs to access Next.js dev resources (needed for app checkout on phone)
   allowedDevOrigins: [
     "localhost:8081",

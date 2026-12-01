@@ -1,5 +1,5 @@
 export async function register() {
-  if (process.env.NEXT_RUNTIME === "edge") return;
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
   const { resolveMongoUrl } = await import("./lib/mongo-url");
   const current = process.env.DATABASE_URL || "";

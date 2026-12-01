@@ -1,4 +1,4 @@
-import { Resolver } from "node:dns/promises";
+import { Resolver } from "dns/promises";
 
 const resolver = new Resolver();
 resolver.setServers(["8.8.8.8", "1.1.1.1"]);
