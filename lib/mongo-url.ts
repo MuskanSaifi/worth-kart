@@ -1,24 +1,17 @@
-import { Resolver } from "dns/promises";
-
-const resolver = new Resolver();
-resolver.setServers(["8.8.8.8", "1.1.1.1"]);
-
 /**
- * Prisma's Mongo engine uses a strict DNS parser that crashes on some hosts
- * (Hostinger resolv.conf "option not recognized"). Resolve SRV/A with Node
- * against public DNS, then connect via IPs so the Rust engine never parses
- * resolv.conf.
+ * Prisma's Mongo engine crashes on Hostinger while parsing resolv.conf for
+ * mongodb+srv DNS. Resolve SRV/A over HTTPS (no Node `dns` module, so webpack
+ * can compile) and connect via IPs.
  */
+
+type DohAnswer = { data?: string };
+
 export async function resolveMongoUrl(url: string): Promise<string> {
   if (!url) return url;
 
   try {
-    if (url.startsWith("mongodb+srv://")) {
-      return await fromSrv(url);
-    }
-    if (url.startsWith("mongodb://")) {
-      return await fromStandard(url);
-    }
+    if (url.startsWith("mongodb+srv://")) return await fromSrv(url);
+    if (url.startsWith("mongodb://")) return await fromStandard(url);
   } catch (error) {
     console.error(
       "[mongo-url] DNS rewrite failed, using original DATABASE_URL:",
@@ -30,24 +23,27 @@ export async function resolveMongoUrl(url: string): Promise<string> {
 
 async function fromSrv(url: string): Promise<string> {
   const parsed = new URL(url);
-  const srv = await resolver.resolveSrv(`_mongodb._tcp.${parsed.hostname}`);
-  if (!srv.length) return url;
+  const srvAnswers = await doh(`_mongodb._tcp.${parsed.hostname}`, "SRV");
+  const srv = srvAnswers
+    .map(parseSrv)
+    .filter((row): row is { priority: number; weight: number; port: number; hostname: string } => Boolean(row))
+    .sort((a, b) => a.priority - b.priority || b.weight - a.weight);
 
-  const hosts = await hostsToIps(
-    srv
-      .sort((a, b) => a.priority - b.priority || b.weight - a.weight)
-      .map((record) => ({ hostname: trimDot(record.name), port: record.port }))
-  );
+  if (!srv.length) throw new Error("No SRV records");
+
+  const hosts = await hostsToIps(srv.map(({ hostname, port }) => ({ hostname, port })));
 
   let replicaSet = parsed.searchParams.get("replicaSet") ?? undefined;
   let authSource = parsed.searchParams.get("authSource") ?? undefined;
   try {
-    const txt = (await resolver.resolveTxt(parsed.hostname)).flat().join("");
+    const txt = (await doh(parsed.hostname, "TXT"))
+      .map((row) => (row.data || "").replace(/^"|"$/g, ""))
+      .join("");
     const txtParams = new URLSearchParams(txt.replace(/"/g, ""));
     replicaSet = replicaSet || txtParams.get("replicaSet") || undefined;
     authSource = authSource || txtParams.get("authSource") || undefined;
   } catch {
-    // TXT is optional; replica set name may already be on the URL.
+    // TXT is optional
   }
 
   return buildUrl(parsed, hosts, { replicaSet, authSource });
@@ -55,27 +51,65 @@ async function fromSrv(url: string): Promise<string> {
 
 async function fromStandard(url: string): Promise<string> {
   const parsed = new URL(url);
-  if (isIp(parsed.hostname) && !parsed.port) return url;
-
-  const hostParts = `${parsed.hostname}${parsed.port ? `:${parsed.port}` : ""}`
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean);
-
-  // URL() only exposes the first host. Keep original host list from the raw URL.
   const rawHosts = hostsFromMongodbUrl(url);
-  const entries = (rawHosts.length ? rawHosts : hostParts).map((part) => {
+  const entries = rawHosts.map((part) => {
     const [hostname, port] = splitHost(part);
     return { hostname, port: port ? Number(port) : 27017 };
   });
 
-  if (entries.every((entry) => isIp(entry.hostname))) return url;
+  if (!entries.length || entries.every((entry) => isIp(entry.hostname))) return url;
 
   const hosts = await hostsToIps(entries);
   return buildUrl(parsed, hosts, {
     replicaSet: parsed.searchParams.get("replicaSet") || undefined,
     authSource: parsed.searchParams.get("authSource") || undefined,
   });
+}
+
+async function hostsToIps(hosts: { hostname: string; port: number }[]) {
+  const resolved = await Promise.all(
+    hosts.map(async ({ hostname, port }) => {
+      if (isIp(hostname)) return `${hostname}:${port}`;
+      const answers = await doh(hostname, "A");
+      const ip = answers.map((row) => row.data || "").find((value) => isIp(value));
+      if (!ip) throw new Error(`No A record for ${hostname}`);
+      return `${ip}:${port}`;
+    })
+  );
+  return [...new Set(resolved)];
+}
+
+async function doh(name: string, type: "SRV" | "A" | "TXT"): Promise<DohAnswer[]> {
+  const endpoints = [
+    `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`,
+    `https://dns.google/resolve?name=${encodeURIComponent(name)}&type=${type}`,
+  ];
+
+  let lastError: unknown;
+  for (const endpoint of endpoints) {
+    try {
+      const res = await fetch(endpoint, { headers: { Accept: "application/dns-json" } });
+      if (!res.ok) throw new Error(`DoH ${res.status}`);
+      const json = (await res.json()) as { Answer?: DohAnswer[] };
+      if (json.Answer?.length) return json.Answer;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(`DoH lookup failed for ${type} ${name}`);
+}
+
+function parseSrv(answer: DohAnswer) {
+  const parts = (answer.data || "").trim().split(/\s+/);
+  if (parts.length < 4) return null;
+  const hostname = trimDot(parts[3]);
+  if (!hostname) return null;
+  return {
+    priority: Number(parts[0]) || 0,
+    weight: Number(parts[1]) || 0,
+    port: Number(parts[2]) || 27017,
+    hostname,
+  };
 }
 
 function hostsFromMongodbUrl(url: string): string[] {
@@ -85,18 +119,6 @@ function hostsFromMongodbUrl(url: string): string[] {
   const slash = afterAuth.search(/[/?]/);
   const hostSection = slash >= 0 ? afterAuth.slice(0, slash) : afterAuth;
   return hostSection.split(",").map((part) => part.trim()).filter(Boolean);
-}
-
-async function hostsToIps(hosts: { hostname: string; port: number }[]) {
-  const resolved = await Promise.all(
-    hosts.map(async ({ hostname, port }) => {
-      if (isIp(hostname)) return `${hostname}:${port}`;
-      const ips = await resolver.resolve4(hostname);
-      if (!ips[0]) throw new Error(`No A record for ${hostname}`);
-      return `${ips[0]}:${port}`;
-    })
-  );
-  return [...new Set(resolved)];
 }
 
 function buildUrl(
@@ -137,9 +159,7 @@ function splitHost(part: string): [string, string | undefined] {
     return [part.slice(1, end), part.slice(end + 2) || undefined];
   }
   const idx = part.lastIndexOf(":");
-  if (idx > 0 && part.includes(":") && !part.includes("::")) {
-    return [part.slice(0, idx), part.slice(idx + 1)];
-  }
+  if (idx > 0) return [part.slice(0, idx), part.slice(idx + 1)];
   return [part, undefined];
 }
 
