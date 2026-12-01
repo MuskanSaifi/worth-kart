@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { searchCategories } from "@/lib/category-search";
+import { publicDbError } from "@/lib/public-db-error";
 
 export async function GET(req: NextRequest) {
   try {
@@ -64,6 +65,9 @@ export async function GET(req: NextRequest) {
     });
   } catch (error) {
     console.error("[api/categories]", error);
-    return NextResponse.json({ error: "Failed to fetch categories" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to fetch categories", reason: publicDbError(error) },
+      { status: 500 }
+    );
   }
 }

@@ -153,14 +153,13 @@ function buildUrl(
 ) {
   const db = decodeURIComponent(parsed.pathname.replace(/^\//, "") || "worthkart");
   const params = new URLSearchParams();
+  const allowed = new Set(["retryWrites", "w", "appName", "ssl", "authSource", "replicaSet"]);
   parsed.searchParams.forEach((value, key) => {
-    if (key === "replicaSet" || key === "authSource") return;
-    params.set(key, value);
+    if (allowed.has(key)) params.set(key, value);
   });
   params.set("ssl", "true");
-  params.set("tls", "true");
-  params.set("tlsAllowInvalidHostnames", "true");
-  params.set("directConnection", "false");
+  params.set("retryWrites", params.get("retryWrites") || "true");
+  params.set("w", params.get("w") || "majority");
   if (extra.authSource) params.set("authSource", extra.authSource);
   else if (!params.has("authSource")) params.set("authSource", "admin");
   if (extra.replicaSet) params.set("replicaSet", extra.replicaSet);

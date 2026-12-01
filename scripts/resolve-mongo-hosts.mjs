@@ -58,8 +58,7 @@ async function doh(name, type) {
 
 async function main() {
   if (!url.startsWith("mongodb+srv://") && !url.startsWith("mongodb://")) {
-    writeFileSync(outFile, JSON.stringify(empty, null, 2));
-    console.log("[mongo-hosts] no DATABASE_URL, wrote empty hosts");
+    console.log("[mongo-hosts] no DATABASE_URL, keeping existing hosts file");
     return;
   }
 
@@ -88,10 +87,7 @@ async function main() {
 
   const hosts = [];
   for (const row of srv) {
-    const answers = await doh(row.hostname, "A");
-    const ip = answers.map((item) => item.data || "").find((value) => isIp(value));
-    if (!ip) throw new Error(`No A record for ${row.hostname}`);
-    const host = `${ip}:${row.port}`;
+    const host = `${row.hostname}:${row.port}`;
     if (!hosts.includes(host)) hosts.push(host);
   }
 
@@ -111,11 +107,21 @@ async function main() {
   const db = decodeURIComponent(parsed.pathname.replace(/^\//, "") || "worthkart");
   const generated = { hosts, replicaSet, authSource, db };
   writeFileSync(outFile, JSON.stringify(generated, null, 2));
-  console.log(`[mongo-hosts] wrote ${hosts.length} Atlas IPs for Prisma`);
+  console.log(`[mongo-hosts] wrote ${hosts.length} Atlas shard hosts for Prisma`);
 }
 
 main().catch((error) => {
   console.error("[mongo-hosts] resolve failed:", error instanceof Error ? error.message : error);
-  if (url.startsWith("mongodb+srv://")) process.exit(1);
-  writeFileSync(outFile, JSON.stringify(empty, null, 2));
+  if (url.startsWith("mongodb+srv://")) {
+    try {
+      const existing = JSON.parse(readFileSync(outFile, "utf8"));
+      if (existing.hosts?.length) {
+        console.log("[mongo-hosts] keeping previously generated hosts");
+        return;
+      }
+    } catch {
+      // fall through
+    }
+    process.exit(1);
+  }
 });

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { publicProductFilter } from "@/lib/products";
 import { rankProducts } from "@/lib/product-ranking";
 import { productCardImagesInclude, withProductImageFallback } from "@/lib/product-images";
+import { publicDbError } from "@/lib/public-db-error";
 
 const RANK_FETCH_CAP = 500;
 
@@ -257,6 +258,9 @@ export async function GET(req: NextRequest) {
     });
   } catch (error) {
     console.error("[api/products]", error);
-    return NextResponse.json({ error: "Failed to fetch products" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to fetch products", reason: publicDbError(error) },
+      { status: 500 }
+    );
   }
 }
