@@ -8,16 +8,22 @@ import { BrandStrip } from "@/components/home/BrandStrip";
 import { prisma } from "@/lib/prisma";
 
 export default async function HomePage() {
-  const [heroBanners, promoBanners] = await Promise.all([
-    prisma.banner.findMany({
-      where: { isActive: true, placement: "HERO" },
-      orderBy: { sortOrder: "asc" },
-    }),
-    prisma.banner.findMany({
-      where: { isActive: true, placement: "PROMO" },
-      orderBy: { sortOrder: "asc" },
-    }),
-  ]);
+  let heroBanners: Awaited<ReturnType<typeof prisma.banner.findMany>> = [];
+  let promoBanners: Awaited<ReturnType<typeof prisma.banner.findMany>> = [];
+  try {
+    [heroBanners, promoBanners] = await Promise.all([
+      prisma.banner.findMany({
+        where: { isActive: true, placement: "HERO" },
+        orderBy: { sortOrder: "asc" },
+      }),
+      prisma.banner.findMany({
+        where: { isActive: true, placement: "PROMO" },
+        orderBy: { sortOrder: "asc" },
+      }),
+    ]);
+  } catch (error) {
+    console.error("[HomePage] Failed to load banners:", error);
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-4 py-4 space-y-4 md:space-y-5 animate-fade-in">
