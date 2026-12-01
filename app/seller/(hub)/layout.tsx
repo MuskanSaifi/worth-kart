@@ -6,6 +6,8 @@ import { SellerMobileNav } from "@/components/seller/SellerMobileNav";
 import { SellerLearningTour } from "@/components/seller/SellerLearningTour";
 import { SellerLearnButton } from "@/components/seller/SellerLearnButton";
 
+export const dynamic = "force-dynamic";
+
 export default async function SellerHubLayout({
   children,
 }: {

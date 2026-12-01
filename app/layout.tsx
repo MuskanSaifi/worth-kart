@@ -51,6 +51,10 @@ export const metadata: Metadata = {
   },
 };
 
+// Host build workers cannot resolve MongoDB SRV DNS (resolv.conf). Skip
+// prerender so pages query Atlas at request time instead of during `next build`.
+export const dynamic = "force-dynamic";
+
 export default function RootLayout({
   children,
 }: Readonly<{
